@@ -1,0 +1,11 @@
+# Next.js on Netlify needs no publish directory or plugin pinning as of the
+# current OpenNext-based adapter — Netlify detects Next.js automatically and
+# provisions the right Functions/Edge Functions/caching for it. This file
+# exists mainly so the build command is version-controlled instead of only
+# living in the Netlify dashboard UI (which is what caused the "Deploy
+# directory 'dist' does not exist" failure — the dashboard had a leftover
+# manual "dist" publish-directory override fighting the auto-detected
+# Next.js build, which doesn't output to a folder called "dist" at all).
+[build]
+  command = "npm run build"
+  publish = ".next"
