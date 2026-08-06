@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+:root {
+  --color-graphite: #14171F;
+  --color-cloud: #F5F6F8;
+  --color-accent: #00C2A8;
+  --color-line: #E4E7EC;
+  --color-muted: #6B7280;
+}
+
+@theme inline {
+  --color-graphite: var(--color-graphite);
+  --color-cloud: var(--color-cloud);
+  --color-accent: var(--color-accent);
+  --color-line: var(--color-line);
+  --color-muted: var(--color-muted);
+  --font-display: var(--font-space-grotesk);
+  --font-body: var(--font-inter);
+  --font-data: var(--font-jetbrains-mono);
+}
+
+body {
+  background: #ffffff;
+  color: var(--color-graphite);
+  font-family: var(--font-body);
+}
+
+@keyframes scan-sweep {
+  0%   { transform: translateY(-10%); opacity: 0; }
+  8%   { opacity: 1; }
+  92%  { opacity: 1; }
+  100% { transform: translateY(340%); opacity: 0; }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.animate-scan-sweep { animation: scan-sweep 4.5s ease-in-out infinite; }
+.animate-fade-up { animation: fade-up 0.6s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-scan-sweep, .animate-fade-up { animation: none !important; }
+}
+
+@media print {
+  @page { margin: 0; size: 8.5in 11in; }
+  body { background: white; }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
