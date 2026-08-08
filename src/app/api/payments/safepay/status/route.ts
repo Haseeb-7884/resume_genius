@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Payment from '@/models/Payment';
 import { getSessionFromRequest } from '@/lib/auth';
-import { fetchSafepayTracker, interpretTrackerState, SafepayNotConfiguredError } from '@/lib/safepay';
+import { fetchSafepayTracker, interpretTrackerState, SafepayNotConfiguredError, SafepayTrackerFetchError } from '@/lib/safepay';
 import { markSafepayPaymentCompleted, markSafepayPaymentFailed } from '@/lib/paymentFulfillment';
 
 // Mostly reports whatever's already in our own DB, which the webhook
@@ -44,6 +44,13 @@ export async function GET(req: NextRequest) {
     const payment = await Payment.findOne({ gatewayReference: tracker });
     if (!payment) return NextResponse.json({ error: 'Payment not found' }, { status: 404 });
 
+    // Surfaced only when the fallback actually errors — lets the return
+    // page's poll (and anyone inspecting the network tab) see exactly why,
+    // instead of a silent "still pending" with no trail. Not sensitive:
+    // it's just Safepay's own error response to a request we made with our
+    // own key, never anything we send back the other way.
+    let debug: { status: number; body: string } | undefined;
+
     if (payment.status === 'pending' || payment.status === 'awaiting_verification') {
       try {
         const result = await fetchSafepayTracker(tracker);
@@ -60,11 +67,14 @@ export async function GET(req: NextRequest) {
         // configured) or the poll times out and points them to /account.
         if (!(err instanceof SafepayNotConfiguredError)) {
           console.error(`Safepay tracker fetch failed for ${tracker}:`, err);
+          if (err instanceof SafepayTrackerFetchError) {
+            debug = { status: err.status, body: err.body.slice(0, 300) };
+          }
         }
       }
     }
 
-    return NextResponse.json({ status: payment.status, plan: payment.plan, reference: payment.reference });
+    return NextResponse.json({ status: payment.status, plan: payment.plan, reference: payment.reference, ...(debug ? { debug } : {}) });
   }
 
   const session = getSessionFromRequest(req);

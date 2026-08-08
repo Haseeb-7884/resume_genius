@@ -117,6 +117,13 @@ export interface SafepayTrackerFetchResult {
   action?: unknown;
 }
 
+export class SafepayTrackerFetchError extends Error {
+  constructor(public status: number, public body: string) {
+    super(`Safepay tracker fetch failed with status ${status}: ${body.slice(0, 500)}`);
+    this.name = 'SafepayTrackerFetchError';
+  }
+}
+
 // Used by the return page's status poll as a fallback, synchronous check —
 // this is Safepay's own documented way to "show the result of the payment
 // session" (see the Express Checkout guide's "Get the outcome" step), and
@@ -125,10 +132,44 @@ export interface SafepayTrackerFetchResult {
 // the primary path only because the webhook is what also drives async
 // order-management updates unprompted by the shopper's browser (refunds,
 // disputes, etc.) — see /api/payments/safepay/webhook.
+//
+// Deliberately calls Safepay's REST endpoint directly with the platform's
+// own `fetch` instead of going through `@sfpy/node-core`'s
+// `reporter.payments.fetch()`. That SDK method has a real bug: its Axios
+// error handler (AxiosHttpClient.js) assumes every non-2xx response body is
+// shaped as `{error}`, `{message}`, or `{status:{errors:[...]}}` — any other
+// shape (which is exactly what got hit here) throws a raw
+// `TypeError: Cannot read properties of undefined (reading 'errors')`
+// instead of surfacing the actual HTTP status/body. That crash was
+// swallowed by this function's caller, silently breaking the whole
+// fallback with no diagnostic trail. Calling the endpoint directly avoids
+// the SDK's fragile error path entirely and lets failures carry a real
+// status code and body for logging.
 export async function fetchSafepayTracker(tracker: string): Promise<SafepayTrackerFetchResult> {
-  const safepay = getClient();
-  const res = await safepay.reporter.payments.fetch(tracker);
-  return (res?.data ?? {}) as SafepayTrackerFetchResult;
+  if (!SAFEPAY_CONFIGURED) throw new SafepayNotConfiguredError();
+
+  const res = await fetch(`${SAFEPAY_HOST}/reporter/api/v1/payments/${encodeURIComponent(tracker)}`, {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'x-sfpy-merchant-secret': SAFEPAY_SECRET_KEY,
+    },
+  });
+
+  const bodyText = await res.text();
+  if (!res.ok) {
+    throw new SafepayTrackerFetchError(res.status, bodyText);
+  }
+
+  let parsed: { data?: SafepayTrackerFetchResult };
+  try {
+    parsed = JSON.parse(bodyText);
+  } catch {
+    throw new SafepayTrackerFetchError(res.status, bodyText);
+  }
+
+  return parsed?.data ?? {};
 }
 
 // Maps a tracker's `state` (see Safepay's Tracker states docs) to the three
