@@ -108,15 +108,41 @@ export async function createSafepayCheckout(params: CreateCheckoutParams): Promi
   return { checkoutUrl, tracker };
 }
 
-// Used by the return page as an immediate, user-facing status check —
-// the webhook (verifySafepayWebhookSignature below) remains the actual
-// source of truth for marking a Payment completed, since this fetch can
-// theoretically be raced or hit a stale read; never skip the webhook path
-// in favor of trusting this alone for anything state-changing.
-export async function fetchSafepayTracker(tracker: string): Promise<unknown> {
+export interface SafepayTrackerFetchResult {
+  tracker?: {
+    token?: string;
+    state?: string;
+    [key: string]: unknown;
+  };
+  action?: unknown;
+}
+
+// Used by the return page's status poll as a fallback, synchronous check —
+// this is Safepay's own documented way to "show the result of the payment
+// session" (see the Express Checkout guide's "Get the outcome" step), and
+// is queried with our own secret key server-side, so it's just as
+// trustworthy as the webhook's HMAC signature. It's a fallback rather than
+// the primary path only because the webhook is what also drives async
+// order-management updates unprompted by the shopper's browser (refunds,
+// disputes, etc.) — see /api/payments/safepay/webhook.
+export async function fetchSafepayTracker(tracker: string): Promise<SafepayTrackerFetchResult> {
   const safepay = getClient();
   const res = await safepay.reporter.payments.fetch(tracker);
-  return res?.data;
+  return (res?.data ?? {}) as SafepayTrackerFetchResult;
+}
+
+// Maps a tracker's `state` (see Safepay's Tracker states docs) to the three
+// outcomes callers here care about. Only TRACKER_ENDED means the payment
+// actually went through; TRACKER_CANCELLED/TRACKER_EXPIRED are the two
+// terminal "no money moved" states reachable right after a checkout
+// attempt. Everything else (TRACKER_STARTED/AUTHORIZED/ENROLLED, and the
+// post-completion states like REFUNDED/DISPUTED/VOIDED/REVERSED) is treated
+// as "not resolved yet" — this helper is only ever consulted moments after
+// checkout, so refund/dispute/void handling stays the webhook's job.
+export function interpretTrackerState(state: string | undefined): 'completed' | 'failed' | 'pending' {
+  if (state === 'TRACKER_ENDED') return 'completed';
+  if (state === 'TRACKER_CANCELLED' || state === 'TRACKER_EXPIRED') return 'failed';
+  return 'pending';
 }
 
 // The SDK's installed version doesn't expose a constructEvent helper, so

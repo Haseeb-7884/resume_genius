@@ -2,12 +2,19 @@ import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Payment from '@/models/Payment';
 import { getSessionFromRequest } from '@/lib/auth';
+import { fetchSafepayTracker, interpretTrackerState, SafepayNotConfiguredError } from '@/lib/safepay';
+import { markSafepayPaymentCompleted, markSafepayPaymentFailed } from '@/lib/paymentFulfillment';
 
-// Read-only, purely reports whatever's already in our own DB — deliberately
-// does NOT call out to Safepay or touch Payment/User state itself. The
-// webhook (/api/payments/safepay/webhook) is the only place that happens;
-// this route just lets the return page poll for that having landed yet,
-// without duplicating the same business logic in two places.
+// Mostly reports whatever's already in our own DB, which the webhook
+// (/api/payments/safepay/webhook) is the primary place that gets updated.
+// But while a payment is still 'pending' here, this route also falls back
+// to asking Safepay directly for the tracker's live state — see the
+// fetchSafepayTracker comment for why that's safe to trust. This is what
+// keeps the return page from hanging on "Confirming your payment…" forever
+// if the webhook is slow, or simply hasn't been registered in the Safepay
+// dashboard yet (a very easy step to miss on a first integration, and this
+// route would otherwise have no way to tell the difference between "not
+// paid yet" and "paid, but nothing told us").
 export async function GET(req: NextRequest) {
   // `tracker` is the primary lookup key now — it's what Safepay's redirect
   // reliably appends on its own (see create-session's comment on why a
@@ -36,6 +43,27 @@ export async function GET(req: NextRequest) {
   if (tracker) {
     const payment = await Payment.findOne({ gatewayReference: tracker });
     if (!payment) return NextResponse.json({ error: 'Payment not found' }, { status: 404 });
+
+    if (payment.status === 'pending' || payment.status === 'awaiting_verification') {
+      try {
+        const result = await fetchSafepayTracker(tracker);
+        const outcome = interpretTrackerState(result.tracker?.state);
+        if (outcome === 'completed') {
+          await markSafepayPaymentCompleted(payment, result, 'status-poll');
+        } else if (outcome === 'failed') {
+          await markSafepayPaymentFailed(payment, result, 'status-poll');
+        }
+        // outcome === 'pending' — leave as-is, the return page keeps polling.
+      } catch (err) {
+        // Don't fail the poll over this — worst case the shopper keeps
+        // seeing "Confirming your payment…" until the webhook lands (if
+        // configured) or the poll times out and points them to /account.
+        if (!(err instanceof SafepayNotConfiguredError)) {
+          console.error(`Safepay tracker fetch failed for ${tracker}:`, err);
+        }
+      }
+    }
+
     return NextResponse.json({ status: payment.status, plan: payment.plan, reference: payment.reference });
   }
 

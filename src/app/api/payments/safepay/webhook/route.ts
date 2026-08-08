@@ -1,17 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Payment from '@/models/Payment';
-import User, { UserTier } from '@/models/User';
-import { CREDIT_GRANT_BY_TIER } from '@/lib/ai/credits';
 import { verifySafepayWebhookSignature, SafepayNotConfiguredError } from '@/lib/safepay';
+import { markSafepayPaymentCompleted, markSafepayPaymentFailed } from '@/lib/paymentFulfillment';
 
 // Public route — Safepay calls this directly, no session involved. This is
-// the ONLY place a card Payment is ever marked 'completed' and a user's
-// tier actually upgraded; the /checkout/callback return page is purely
-// informational for the shopper and never itself grants anything, since a
-// client-side redirect proves nothing (anyone could visit that URL without
-// having paid). Everything here is authenticated instead by the HMAC
-// signature Safepay signs the request body with.
+// the primary place a card Payment is marked 'completed' and a user's tier
+// actually upgraded, authenticated by the HMAC signature Safepay signs the
+// request body with (never by a client-side redirect, which proves nothing
+// on its own — anyone could visit the return URL without having paid).
+//
+// /api/payments/safepay/status has its own fallback that can also apply
+// this via the shared helpers in @/lib/paymentFulfillment — it does so only
+// after independently confirming the outcome with Safepay directly (via
+// fetchSafepayTracker, using our own secret key), for when this webhook is
+// delayed or hasn't been registered on the Safepay account at all. Both
+// paths are idempotent against each other.
 export async function POST(req: NextRequest) {
   const rawBody = await req.text();
   const signature = req.headers.get('x-sfpy-signature');
@@ -55,24 +59,12 @@ export async function POST(req: NextRequest) {
 
   if (event.type === 'payment.succeeded') {
     // Idempotent — Safepay can and does send more than one webhook for the
-    // same tracker (e.g. retries). Only apply the upgrade once.
-    if (payment.status !== 'completed') {
-      payment.status = 'completed';
-      payment.metadata = { ...payment.metadata, safepayEvent: event.data };
-      await payment.save();
-
-      const tier = payment.plan as UserTier;
-      await User.findByIdAndUpdate(payment.userId, {
-        tier,
-        'aiCredits.remaining': CREDIT_GRANT_BY_TIER[tier],
-      });
-    }
+    // same tracker (e.g. retries), and the status route's own fallback poll
+    // (see /api/payments/safepay/status) can also race to call this for the
+    // same payment. markSafepayPaymentCompleted only applies the upgrade once.
+    await markSafepayPaymentCompleted(payment, event.data, 'webhook');
   } else if (event.type === 'payment.failed') {
-    if (payment.status !== 'completed') {
-      payment.status = 'failed';
-      payment.metadata = { ...payment.metadata, safepayEvent: event.data };
-      await payment.save();
-    }
+    await markSafepayPaymentFailed(payment, event.data, 'webhook');
   }
   // Any other event type (refund, void, subscription events, future types
   // we don't handle yet): acknowledge and do nothing, per Safepay's own
