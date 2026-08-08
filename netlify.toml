@@ -9,3 +9,12 @@
 [build]
   command = "npm run build"
   publish = ".next"
+
+[build.environment]
+  # Netlify's secrets scanner flags this because its value ("sandbox" /
+  # "production") is a plain English word that legitimately appears all
+  # over Next.js's own compiled internals (e.g. iframe sandboxing) and in
+  # our own docs — a false positive, not an actual leak. This is a mode
+  # flag, not a credential, so it's safe to exclude from the scan by name.
+  # The real secrets (API keys, JWT, Mongo password) were NOT flagged.
+  SECRETS_SCAN_OMIT_KEYS = "SAFEPAY_ENV"
