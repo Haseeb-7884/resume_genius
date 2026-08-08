@@ -4,10 +4,11 @@ import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
-  ArrowLeft, Lock, ShieldCheck, Smartphone, CreditCard, Building2,
+  ArrowLeft, Lock, ShieldCheck, Smartphone, Building2,
   Loader2, CheckCircle2, Upload, Clock, FlaskConical,
 } from 'lucide-react';
 import { STANDARD_PRICE_LABEL, PREMIUM_PRICE_LABEL, BILLING_PERIOD } from '@/lib/pricing';
+import { MastercardMark, VisaMark, EasypaisaMark, JazzCashMark } from '@/components/PaymentBrandMarks';
 
 type PaymentMethod = 'local' | 'card' | 'bank';
 type LocalProvider = 'easypaisa' | 'jazzcash';
@@ -228,7 +229,10 @@ function CheckoutContent() {
               onClick={() => setMethod('card')}
               className={`flex flex-col items-center gap-2 p-4 rounded-2xl border-2 transition ${method === 'card' ? 'border-graphite bg-white' : 'border-line bg-white hover:border-graphite/30'}`}
             >
-              <CreditCard className="w-5 h-5 text-graphite" />
+              <div className="flex items-center gap-1">
+                <MastercardMark className="w-6 h-4" />
+                <VisaMark className="h-3.5" />
+              </div>
               <span className="text-sm font-medium text-graphite">Card</span>
               <span className="text-[11px] text-muted">Visa · Mastercard</span>
             </button>
@@ -253,10 +257,12 @@ function CheckoutContent() {
                     onClick={() => setLocalProvider('easypaisa')}
                     className={`flex items-center gap-3 p-3.5 rounded-xl border-2 transition ${localProvider === 'easypaisa' ? 'border-emerald-500 bg-emerald-50' : 'border-line hover:border-graphite/30'}`}
                   >
-                    <div className="w-9 h-9 rounded-lg bg-emerald-500 flex items-center justify-center text-white font-bold text-xs flex-shrink-0">EP</div>
+                    <div className="w-9 h-9 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center flex-shrink-0">
+                      <div className="w-2.5 h-2.5 rounded-full bg-[#00A651]" />
+                    </div>
                     <div className="text-left">
-                      <p className="text-sm font-semibold text-graphite">Easypaisa</p>
-                      <p className="text-[11px] text-muted">Mobile wallet</p>
+                      <EasypaisaMark />
+                      <p className="text-[11px] text-muted mt-0.5">Mobile wallet</p>
                     </div>
                   </button>
                   <button
@@ -264,10 +270,12 @@ function CheckoutContent() {
                     onClick={() => setLocalProvider('jazzcash')}
                     className={`flex items-center gap-3 p-3.5 rounded-xl border-2 transition ${localProvider === 'jazzcash' ? 'border-red-500 bg-red-50' : 'border-line hover:border-graphite/30'}`}
                   >
-                    <div className="w-9 h-9 rounded-lg bg-red-600 flex items-center justify-center text-white font-bold text-xs flex-shrink-0">JC</div>
+                    <div className="w-9 h-9 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center flex-shrink-0">
+                      <div className="w-2.5 h-2.5 rounded-full bg-[#ED1C24]" />
+                    </div>
                     <div className="text-left">
-                      <p className="text-sm font-semibold text-graphite">JazzCash</p>
-                      <p className="text-[11px] text-muted">Mobile wallet</p>
+                      <JazzCashMark />
+                      <p className="text-[11px] text-muted mt-0.5">Mobile wallet</p>
                     </div>
                   </button>
                 </div>
@@ -289,7 +297,13 @@ function CheckoutContent() {
 
             {method === 'card' && (
               <>
-                <p className="text-xs text-muted mb-4">Works with any Visa or Mastercard debit/credit card — including NayaPay and SadaPay debit cards.</p>
+                <div className="flex items-center justify-between mb-4">
+                  <p className="text-xs text-muted">Works with any Visa or Mastercard debit/credit card — including NayaPay and SadaPay debit cards.</p>
+                  <div className="flex items-center gap-2 shrink-0 ml-3">
+                    <MastercardMark className="w-8 h-5" />
+                    <VisaMark className="h-4" />
+                  </div>
+                </div>
                 <div className="grid sm:grid-cols-2 gap-4 mb-1">
                   <div className="sm:col-span-2">
                     <label className="font-[family-name:var(--font-data)] text-[11px] tracking-wider text-muted block mb-1.5">CARD NUMBER</label>
@@ -338,10 +352,10 @@ function CheckoutContent() {
                 <div className="bg-cloud rounded-xl p-4 mb-6">
                   <p className="text-xs font-semibold text-muted tracking-wide mb-3">TRANSFER TO</p>
                   <div className="space-y-1.5 text-sm">
-                    <div className="flex justify-between"><span className="text-muted">Bank Name</span><span className="text-graphite font-medium">[Bank name — to be provided]</span></div>
-                    <div className="flex justify-between"><span className="text-muted">Account Title</span><span className="text-graphite font-medium">ResumeGenius</span></div>
-                    <div className="flex justify-between"><span className="text-muted">Account Number</span><span className="text-graphite font-medium font-[family-name:var(--font-data)]">XXXX-XXXXXXX-X</span></div>
-                    <div className="flex justify-between"><span className="text-muted">IBAN</span><span className="text-graphite font-medium font-[family-name:var(--font-data)]">PKXX XXXX XXXXXXXXXXXXXXXX</span></div>
+                    <div className="flex justify-between"><span className="text-muted">Bank Name</span><span className="text-graphite font-medium">United Bank Limited (UBL)</span></div>
+                    <div className="flex justify-between"><span className="text-muted">Account Title</span><span className="text-graphite font-medium">Muhammad Adnan</span></div>
+                    <div className="flex justify-between"><span className="text-muted">Account Number</span><span className="text-graphite font-medium font-[family-name:var(--font-data)]">0346296725513</span></div>
+                    <div className="flex justify-between"><span className="text-muted">IBAN</span><span className="text-graphite font-medium font-[family-name:var(--font-data)]">PK12UNIL0109000296725513</span></div>
                   </div>
                 </div>
                 <p className="text-sm text-muted mb-4">After transferring (bank IBFT or Raast), enter your details below — our team verifies manually within 24 hours.</p>

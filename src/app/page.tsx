@@ -188,7 +188,7 @@ export default function HomePage() {
       </section>
 
       {/* Templates preview — mirrors the real templates */}
-      <section className="max-w-6xl mx-auto px-6 py-16 border-b border-line">
+      <section id="templates" className="max-w-6xl mx-auto px-6 py-16 border-b border-line">
         <div className="flex items-center gap-2 mb-2">
           <LayoutTemplate className="w-4 h-4 text-accent" />
           <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-accent font-semibold">TEMPLATES</p>
@@ -200,7 +200,7 @@ export default function HomePage() {
       </section>
 
       {/* Pricing teaser */}
-      <section className="max-w-6xl mx-auto px-6 py-16 border-b border-line">
+      <section id="pricing" className="max-w-6xl mx-auto px-6 py-16 border-b border-line">
         <div className="flex items-center gap-2 mb-2">
           <Sparkles className="w-4 h-4 text-accent" />
           <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-accent font-semibold">PRICING</p>
@@ -278,7 +278,7 @@ export default function HomePage() {
       </section>
 
       {/* FAQ */}
-      <section className="max-w-3xl mx-auto px-6 py-16 border-b border-line">
+      <section id="faq" className="max-w-3xl mx-auto px-6 py-16 border-b border-line">
         <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold mb-10 text-graphite">Frequently asked questions</h2>
         <div className="space-y-6">
           {faqs.map((f) => (

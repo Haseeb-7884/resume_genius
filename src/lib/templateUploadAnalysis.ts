@@ -6,6 +6,8 @@ import {
   SECTION_LABELS,
   REQUIRED_SECTIONS_FOR_UPLOAD,
   TEMPLATE_UPLOAD_REQUIREMENTS,
+  DEFAULT_TEMPLATE_CONFIGS,
+  ALL_SECTION_KEYS,
   isValidFontFamily,
   isValidSectionOrder,
 } from '@/lib/templateStyle';
@@ -75,6 +77,30 @@ export interface TemplateAnalysisResult {
   sectionOrder: TemplateSectionKey[];
 }
 
+// The AI is only asked to order the sections that actually appear in the
+// document (see TEMPLATE_ANALYSIS_SYSTEM_PROMPT) — a section it's never
+// required to have (e.g. no Summary in an Executive sample) may genuinely
+// be missing, and the model has no reliable way to invent a position for
+// content that isn't there. The stored config still needs all 4 keys
+// (isValidSectionOrder requires a full permutation, since the renderer
+// always lays out all 4), so any section the AI didn't mention is appended
+// here, after the ones it did, in this template's normal default order.
+// Returns null only for genuinely malformed output (unknown values,
+// duplicates) — not for a merely-incomplete-but-valid list.
+function repairSectionOrder(raw: unknown, slot: TemplateSlot): TemplateSectionKey[] | null {
+  if (!Array.isArray(raw)) return null;
+  const seen: TemplateSectionKey[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== 'string' || !(ALL_SECTION_KEYS as string[]).includes(entry)) return null;
+    const key = entry as TemplateSectionKey;
+    if (seen.includes(key)) return null; // duplicate — genuinely malformed, don't guess
+    seen.push(key);
+  }
+  const defaultOrder = DEFAULT_TEMPLATE_CONFIGS[slot].sectionOrder;
+  const missing = defaultOrder.filter((key) => !seen.includes(key));
+  return [...seen, ...missing];
+}
+
 // The one AI call in this whole flow — only reached after precheckDocument
 // already passed. Truncates input and caps output tokens; see
 // analyzeTemplateUpload in src/lib/ai/config.ts (the chokepoint) for the
@@ -89,9 +115,10 @@ export async function analyzeWithSpark(text: string, slot: TemplateSlot): Promis
   if (!result.fontFamily || !isValidFontFamily(result.fontFamily)) {
     throw new TemplateUploadError("Couldn't confidently analyze this document's style — please try again.");
   }
-  if (!result.sectionOrder || !isValidSectionOrder(result.sectionOrder)) {
+  const sectionOrder = repairSectionOrder(result.sectionOrder, slot);
+  if (!sectionOrder || !isValidSectionOrder(sectionOrder)) {
     throw new TemplateUploadError("Couldn't confidently analyze this document's structure — please try again.");
   }
 
-  return { fontFamily: result.fontFamily, sectionOrder: result.sectionOrder };
+  return { fontFamily: result.fontFamily, sectionOrder };
 }
