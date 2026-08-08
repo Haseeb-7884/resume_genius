@@ -69,6 +69,7 @@ export default function HomePage() {
             Resume<span className="text-accent">Genius</span>
           </Link>
           <div className="flex items-center gap-2">
+            <Link href="/ats-score" className="hidden sm:inline px-4 py-2 text-sm text-graphite/70 hover:text-graphite transition">ATS Score</Link>
             <Link href="/login" className="px-4 py-2 text-sm text-graphite/70 hover:text-graphite transition">Log in</Link>
             <Link href="/register" className="px-4 py-2 text-sm rounded-lg bg-graphite text-cloud font-medium hover:bg-graphite/90 transition">
               Get started

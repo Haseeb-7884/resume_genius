@@ -115,7 +115,7 @@ export const ADMIN_TOOL_DEFINITIONS = [
         type: 'object',
         properties: {
           email: { type: 'string' },
-          key: { type: 'string', enum: ['templateExecutive', 'templateModern', 'buildWithProfile', 'pdfExport', 'aiAccess'] },
+          key: { type: 'string', enum: ['templateExecutive', 'templateModern', 'buildWithProfile', 'pdfExport', 'aiAccess', 'atsFullInsights'] },
           value: { type: 'boolean' },
         },
         required: ['email', 'key', 'value'],

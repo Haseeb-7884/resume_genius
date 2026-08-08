@@ -19,17 +19,23 @@ export interface IPayment {
   currency: string;
   status: PaymentStatus;
   reference: string;
+  // The payment gateway's own reference for this attempt — e.g. Safepay's
+  // `tracker` token. Optional because simulated methods (bank_transfer,
+  // easypaisa, jazzcash) don't have a real gateway wired up yet and never
+  // set this. This is what an incoming webhook is matched against.
+  gatewayReference?: string;
   metadata: Record<string, unknown>;
   createdAt: Date;
   updatedAt: Date;
 }
 
-// Logs every payment attempt regardless of method. Real gateways (Easypaisa/
-// JazzCash/a card processor like Safepay or NayaPay Arc) will eventually
-// flip `status` to 'completed' via a webhook; bank_transfer has no live API
-// and stays 'awaiting_verification' until an admin reviews it by hand.
-// Nothing here upgrades a user's tier — that trigger still needs to be
-// wired up once real gateway keys exist.
+// Logs every payment attempt regardless of method. `card` is wired to
+// Safepay's hosted checkout (see src/lib/safepay.ts + /api/payments/safepay/*)
+// — its webhook flips `status` to 'completed' and upgrades the user's tier
+// in the same place, which is the real, sole trigger for a tier upgrade on
+// that path (never anything client-side). Easypaisa/JazzCash/bank_transfer
+// remain the simulated flow from /api/payments/initiate until their own
+// merchant APIs are wired up the same way.
 const PaymentSchema = new Schema<IPayment>({
   userId: { type: String, required: true, index: true },
   plan: { type: String, enum: ['standard', 'premium'], required: true, default: 'premium' },
@@ -46,6 +52,7 @@ const PaymentSchema = new Schema<IPayment>({
     default: 'pending',
   },
   reference: { type: String, required: true, unique: true },
+  gatewayReference: { type: String, index: true },
   metadata: { type: Schema.Types.Mixed, default: {} },
 }, { timestamps: true });
 

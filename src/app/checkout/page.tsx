@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
-  ArrowLeft, Lock, ShieldCheck, Smartphone, Building2,
+  ArrowLeft, Lock, ShieldCheck, Smartphone, Building2, AlertCircle,
   Loader2, CheckCircle2, Upload, Clock, FlaskConical,
 } from 'lucide-react';
 import { STANDARD_PRICE_LABEL, PREMIUM_PRICE_LABEL, BILLING_PERIOD } from '@/lib/pricing';
@@ -20,46 +20,10 @@ interface SessionUser {
   email: string;
 }
 
-// ---- Formatting/validation helpers — keep the form feeling like a real
-// card checkout (grouped digits, MM/YY slash, Luhn check) even though
-// nothing here talks to a live gateway yet. ----
-
-function formatCardNumber(raw: string) {
-  const digits = raw.replace(/\D/g, '').slice(0, 16);
-  return digits.replace(/(.{4})/g, '$1 ').trim();
-}
-
-function luhnCheck(digits: string) {
-  let sum = 0;
-  let shouldDouble = false;
-  for (let i = digits.length - 1; i >= 0; i--) {
-    let d = parseInt(digits[i], 10);
-    if (shouldDouble) {
-      d *= 2;
-      if (d > 9) d -= 9;
-    }
-    sum += d;
-    shouldDouble = !shouldDouble;
-  }
-  return digits.length > 0 && sum % 10 === 0;
-}
-
-function formatExpiry(raw: string) {
-  const digits = raw.replace(/\D/g, '').slice(0, 4);
-  if (digits.length <= 2) return digits;
-  return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-}
-
-function isExpiryValid(value: string) {
-  const match = /^(\d{2})\/(\d{2})$/.exec(value);
-  if (!match) return false;
-  const month = parseInt(match[1], 10);
-  if (month < 1 || month > 12) return false;
-  const year = 2000 + parseInt(match[2], 10);
-  const now = new Date();
-  const expiryEnd = new Date(year, month, 1); // first day of the month *after* expiry
-  return expiryEnd > now;
-}
+// ---- Formatting/validation helpers for the methods that are still
+// simulated (local wallet phone number, bank transfer reference). Card no
+// longer needs any of this — real card entry happens on Safepay's own
+// hosted page now, not here. ----
 
 function formatPakistaniPhone(raw: string) {
   const digits = raw.replace(/\D/g, '').slice(0, 11);
@@ -98,16 +62,16 @@ function CheckoutContent() {
   const [localProvider, setLocalProvider] = useState<LocalProvider>('easypaisa');
 
   const [phone, setPhone] = useState('');
-  const [cardNumber, setCardNumber] = useState('');
-  const [cardName, setCardName] = useState('');
-  const [expiry, setExpiry] = useState('');
-  const [cvv, setCvv] = useState('');
   const [senderName, setSenderName] = useState('');
   const [txnRef, setTxnRef] = useState('');
 
   const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{ status: string; reference: string } | null>(null);
+
+  const [cardRedirecting, setCardRedirecting] = useState(false);
+  const [cardError, setCardError] = useState<string | null>(null);
+  const canceled = searchParams.get('canceled') === '1';
 
   useEffect(() => {
     fetch('/api/auth/me')
@@ -122,15 +86,13 @@ function CheckoutContent() {
       });
   }, [router, plan]);
 
-  const cardDigits = cardNumber.replace(/\D/g, '');
-  const cardNumberValid = cardDigits.length === 16 && luhnCheck(cardDigits);
-  const expiryValid = isExpiryValid(expiry);
-  const cvvValid = /^\d{3,4}$/.test(cvv);
   const phoneValid = isPakistaniPhoneValid(phone);
 
+  // Card is intentionally excluded from this form's validate-and-POST flow
+  // entirely now — see handleCardCheckout below, which redirects to
+  // Safepay's hosted page instead of collecting any card fields here.
   const isFormValid =
     method === 'local' ? phoneValid :
-    method === 'card' ? cardNumberValid && !!cardName.trim() && expiryValid && cvvValid :
     senderName.trim().length > 0 && txnRef.trim().length > 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -141,7 +103,6 @@ function CheckoutContent() {
 
     const payload =
       method === 'local' ? { plan, method: localProvider, details: { phone: phone.replace(/\D/g, '') } } :
-      method === 'card' ? { plan, method: 'card', details: { cardLast4: cardDigits.slice(-4), cardName, expiry } } :
       { plan, method: 'bank_transfer', details: { senderName, txnRef } };
 
     const res = await fetch('/api/payments/initiate', {
@@ -152,6 +113,33 @@ function CheckoutContent() {
     const data = await res.json();
     setSubmitting(false);
     if (data.payment) setResult(data.payment);
+  };
+
+  // Real integration — creates a Payment record server-side and redirects
+  // the shopper to Safepay's hosted checkout page, where their card number
+  // is actually entered. This app never sees it, only whether the payment
+  // succeeded (via the webhook in /api/payments/safepay/webhook, which is
+  // the only thing that actually upgrades the plan).
+  const handleCardCheckout = async () => {
+    setCardError(null);
+    setCardRedirecting(true);
+    try {
+      const res = await fetch('/api/payments/safepay/create-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.checkoutUrl) {
+        setCardError(data.error || 'Could not start the payment — please try again.');
+        setCardRedirecting(false);
+        return;
+      }
+      window.location.href = data.checkoutUrl;
+    } catch {
+      setCardError('Something went wrong reaching the server — try again.');
+      setCardRedirecting(false);
+    }
   };
 
   if (checking || !user) {
@@ -200,18 +188,33 @@ function CheckoutContent() {
         </nav>
       </header>
 
-      <div className="bg-amber-50 border-b border-amber-200">
-        <div className="max-w-5xl mx-auto px-6 py-2.5 flex items-center gap-2 text-xs text-amber-700">
-          <FlaskConical className="w-3.5 h-3.5 shrink-0" />
-          Test mode — no live payment gateway is connected yet, so no real charge is made. This records your submission the same way a real payment would.
+      {method === 'card' ? (
+        <div className="bg-accent/10 border-b border-accent/20">
+          <div className="max-w-5xl mx-auto px-6 py-2.5 flex items-center gap-2 text-xs text-accent">
+            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+            Secure checkout — card payments are processed by Safepay. Your card details are entered on their page and never touch our servers.
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="bg-amber-50 border-b border-amber-200">
+          <div className="max-w-5xl mx-auto px-6 py-2.5 flex items-center gap-2 text-xs text-amber-700">
+            <FlaskConical className="w-3.5 h-3.5 shrink-0" />
+            Test mode — no live gateway is connected for this method yet, so no real charge is made. This records your submission the same way a real payment would.
+          </div>
+        </div>
+      )}
 
       <main className="max-w-5xl mx-auto px-6 py-10 lg:py-14 grid lg:grid-cols-[1fr_360px] gap-8">
         {/* Payment form */}
         <div>
           <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-accent font-semibold mb-3">UPGRADE TO {planLabel.toUpperCase()}</p>
           <h1 className="font-[family-name:var(--font-display)] text-3xl font-semibold text-graphite mb-8">Choose a payment method</h1>
+
+          {canceled && (
+            <div className="flex items-start gap-1.5 mb-6 px-4 py-3 rounded-xl bg-cloud border border-line text-sm text-muted">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> Payment canceled — no charge was made. Pick a method below whenever you're ready.
+            </div>
+          )}
 
           {/* Method selector */}
           <div className="grid sm:grid-cols-3 gap-3 mb-6">
@@ -304,46 +307,29 @@ function CheckoutContent() {
                     <VisaMark className="h-4" />
                   </div>
                 </div>
-                <div className="grid sm:grid-cols-2 gap-4 mb-1">
-                  <div className="sm:col-span-2">
-                    <label className="font-[family-name:var(--font-data)] text-[11px] tracking-wider text-muted block mb-1.5">CARD NUMBER</label>
-                    <input
-                      required inputMode="numeric" value={cardNumber} onChange={(e) => setCardNumber(formatCardNumber(e.target.value))} placeholder="4242 4242 4242 4242"
-                      className={`w-full px-3.5 py-2.5 border rounded-lg text-sm font-[family-name:var(--font-data)] focus:outline-none focus:ring-2 transition ${
-                        touched && !cardNumberValid ? 'border-red-400 focus:ring-red-100' : 'border-line focus:ring-accent/30 focus:border-accent'
-                      }`}
-                    />
-                    {touched && !cardNumberValid && <p className="text-xs text-red-500 mt-1">Enter a valid 16-digit card number.</p>}
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="font-[family-name:var(--font-data)] text-[11px] tracking-wider text-muted block mb-1.5">NAME ON CARD</label>
-                    <input
-                      required value={cardName} onChange={(e) => setCardName(e.target.value)} placeholder="Full name"
-                      className={`w-full px-3.5 py-2.5 border rounded-lg text-sm focus:outline-none focus:ring-2 transition ${
-                        touched && !cardName.trim() ? 'border-red-400 focus:ring-red-100' : 'border-line focus:ring-accent/30 focus:border-accent'
-                      }`}
-                    />
-                  </div>
-                  <div>
-                    <label className="font-[family-name:var(--font-data)] text-[11px] tracking-wider text-muted block mb-1.5">EXPIRY</label>
-                    <input
-                      required inputMode="numeric" value={expiry} onChange={(e) => setExpiry(formatExpiry(e.target.value))} placeholder="MM/YY"
-                      className={`w-full px-3.5 py-2.5 border rounded-lg text-sm font-[family-name:var(--font-data)] focus:outline-none focus:ring-2 transition ${
-                        touched && !expiryValid ? 'border-red-400 focus:ring-red-100' : 'border-line focus:ring-accent/30 focus:border-accent'
-                      }`}
-                    />
-                    {touched && !expiryValid && <p className="text-xs text-red-500 mt-1">Enter a valid, unexpired MM/YY.</p>}
-                  </div>
-                  <div>
-                    <label className="font-[family-name:var(--font-data)] text-[11px] tracking-wider text-muted block mb-1.5">CVV</label>
-                    <input
-                      required inputMode="numeric" value={cvv} onChange={(e) => setCvv(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="•••" maxLength={4}
-                      className={`w-full px-3.5 py-2.5 border rounded-lg text-sm font-[family-name:var(--font-data)] focus:outline-none focus:ring-2 transition ${
-                        touched && !cvvValid ? 'border-red-400 focus:ring-red-100' : 'border-line focus:ring-accent/30 focus:border-accent'
-                      }`}
-                    />
-                  </div>
+
+                <div className="rounded-xl bg-cloud border border-line p-4 flex items-start gap-3">
+                  <ShieldCheck className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+                  <p className="text-sm text-graphite leading-relaxed">
+                    You&apos;ll enter your card number on Safepay&apos;s secure hosted payment page, not here — we only ever find out whether the payment succeeded.
+                  </p>
                 </div>
+
+                {cardError && (
+                  <div className="flex items-start gap-1.5 mt-3 text-xs text-red-500">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" /> {cardError}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleCardCheckout}
+                  disabled={cardRedirecting}
+                  className="w-full mt-5 py-3.5 bg-graphite text-white rounded-xl font-medium hover:bg-accent transition disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {cardRedirecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
+                  {cardRedirecting ? 'Redirecting to Safepay…' : `Continue to Safepay — ${planPrice}`}
+                </button>
               </>
             )}
 
@@ -386,14 +372,16 @@ function CheckoutContent() {
               </>
             )}
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full mt-6 py-3.5 bg-graphite text-white rounded-xl font-medium hover:bg-accent transition disabled:opacity-50 flex items-center justify-center gap-2"
-            >
-              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
-              {submitting ? 'Processing…' : method === 'bank' ? 'Submit for Verification' : `Pay ${planPrice}`}
-            </button>
+            {method !== 'card' && (
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full mt-6 py-3.5 bg-graphite text-white rounded-xl font-medium hover:bg-accent transition disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
+                {submitting ? 'Processing…' : method === 'bank' ? 'Submit for Verification' : `Pay ${planPrice}`}
+              </button>
+            )}
           </form>
         </div>
 

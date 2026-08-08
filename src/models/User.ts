@@ -13,6 +13,7 @@ export interface UserPermissions {
   buildWithProfile: boolean;
   pdfExport: boolean;
   aiAccess: boolean;
+  atsFullInsights: boolean;
 }
 
 // "Spark" AI credits ledger (see src/lib/ai) — Phase 0 groundwork only, no
@@ -43,6 +44,7 @@ const PermissionsSchema = new Schema<UserPermissions>({
   buildWithProfile: { type: Boolean, default: false },
   pdfExport: { type: Boolean, default: false },
   aiAccess: { type: Boolean, default: false },
+  atsFullInsights: { type: Boolean, default: false },
 }, { _id: false });
 
 const AiCreditsSchema = new Schema<IAiCredits>({

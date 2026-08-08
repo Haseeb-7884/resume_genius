@@ -1,4 +1,4 @@
-import mammoth from 'mammoth';
+import { extractTextFromDocx } from '@/lib/docxText';
 import {
   TemplateSlot,
   TemplateSectionKey,
@@ -23,11 +23,6 @@ export class TemplateUploadError extends Error {}
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5MB — a resume sample has no reason to be bigger
 const MIN_TEXT_LENGTH = 200; // below this, it's not a real resume sample
-
-export async function extractTextFromDocx(buffer: Buffer): Promise<string> {
-  const result = await mammoth.extractRawText({ buffer });
-  return result.value || '';
-}
 
 export function validateUploadFile(file: { name: string; size: number; type: string }) {
   if (file.size > MAX_FILE_BYTES) {

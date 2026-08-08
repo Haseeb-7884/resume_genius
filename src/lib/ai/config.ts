@@ -233,6 +233,70 @@ export async function callSupportChat(
   return typeof text === 'string' ? text.trim() : '';
 }
 
+// ---------------------------------------------------------------------
+// ATS Score tool — the one AI call in that whole flow (see
+// src/lib/atsScoring.ts for the zero-token deterministic scoring that
+// does the bulk of the work, and src/app/api/ats-score/analyze/route.ts
+// for the caller). Told explicitly what the deterministic pass already
+// found, so it only spends its small output budget on genuinely new,
+// higher-level observations instead of restating a missing-section or
+// weak-verb flag the rule engine already caught for free.
+// ---------------------------------------------------------------------
+
+const ATS_INSIGHT_SYSTEM_PROMPT = `You review a resume against a candidate's target field. A separate deterministic checker has already flagged some issues — do not repeat those. Reply with strict JSON only, no prose, no markdown fences:
+{"insights": string[]} — up to 4 short (one sentence each), specific, higher-level observations a keyword/rule checker can't catch: overall narrative fit for the stated field, seniority signal, structure/flow, or what's most likely to make a recruiter stop reading early. Never invent facts, employers, numbers, or dates not present in the resume text. If the resume is already strong, it's fine to return fewer than 4, or praise what's working well in one of them.`;
+
+export interface AtsInsightResponse {
+  insights: string[];
+}
+
+export async function analyzeResumeForAts(
+  field: string,
+  resumeText: string,
+  alreadyFlaggedSummary: string
+): Promise<AtsInsightResponse> {
+  if (!AI_MODEL_AVAILABLE) {
+    throw new AiNotConfiguredError();
+  }
+
+  const userPrompt = `Target field: ${field}\nAlready flagged by the deterministic checker (don't repeat these): ${alreadyFlaggedSummary || 'none'}\n\nResume text:\n${resumeText.slice(0, 2500)}`;
+
+  const res = await fetch(`${GROQ_BASE_URL}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${GROQ_API_KEY}`,
+    },
+    body: JSON.stringify({
+      model: GROQ_MODEL,
+      messages: [
+        { role: 'system', content: ATS_INSIGHT_SYSTEM_PROMPT },
+        { role: 'user', content: userPrompt },
+      ],
+      max_tokens: 220,
+      temperature: 0.3,
+      response_format: { type: 'json_object' },
+    }),
+  });
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error(`AI_MODEL_REQUEST_FAILED (${res.status}): ${body.slice(0, 300)}`);
+  }
+
+  const data = await res.json();
+  const raw = data?.choices?.[0]?.message?.content;
+  try {
+    const parsed = JSON.parse(raw);
+    const insights = Array.isArray(parsed.insights)
+      ? parsed.insights.filter((i: unknown): i is string => typeof i === 'string' && i.trim().length > 0).slice(0, 4)
+      : [];
+    return { insights };
+  } catch {
+    return { insights: [] };
+  }
+}
+
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
   content: string | null;

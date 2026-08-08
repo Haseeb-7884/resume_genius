@@ -7,10 +7,10 @@ import { isValidTemplateSlot, DEFAULT_TEMPLATE_CONFIGS } from '@/lib/templateSty
 import {
   TemplateUploadError,
   validateUploadFile,
-  extractTextFromDocx,
   precheckDocument,
   analyzeWithSpark,
 } from '@/lib/templateUploadAnalysis';
+import { extractTextFromDocx } from '@/lib/docxText';
 import { AiNotConfiguredError } from '@/lib/ai/config';
 
 // Admin-only. Accepts one .docx sample per request, analyzes it (a cheap

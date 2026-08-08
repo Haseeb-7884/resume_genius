@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, LayoutDashboard, UserRound, CreditCard } from 'lucide-react';
+import { Loader2, LayoutDashboard, UserRound, CreditCard, Gauge } from 'lucide-react';
 import SidebarLayout, { SidebarNavItem } from '@/components/SidebarLayout';
 import { PortalContext, PortalUser } from '@/components/PortalContext';
 import { getEffectiveAccess } from '@/lib/access';
@@ -54,6 +54,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   const navItems: SidebarNavItem[] = [
     { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
     ...(canUseProfile ? [{ label: 'Profile', href: '/profile', icon: UserRound }] : []),
+    { label: 'ATS Score', href: '/ats-score', icon: Gauge },
     { label: 'Account', href: '/account', icon: CreditCard },
   ];
 

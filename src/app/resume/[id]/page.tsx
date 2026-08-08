@@ -26,6 +26,7 @@ const DEFAULT_ACCESS: EffectiveAccess = {
   buildWithProfile: true,
   pdfExport: true,
   aiAccess: true,
+  atsFullInsights: true,
 };
 
 export default function ResumeEditorPage() {

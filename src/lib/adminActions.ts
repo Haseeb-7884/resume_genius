@@ -144,7 +144,7 @@ export async function applySetAccessLevel(email: string, accessLevel: 'full' | '
   return `${user.name} (${user.email}) is now set to ${accessLevel} access.`;
 }
 
-const PERMISSION_KEYS: (keyof UserPermissions)[] = ['templateExecutive', 'templateModern', 'buildWithProfile', 'pdfExport', 'aiAccess'];
+const PERMISSION_KEYS: (keyof UserPermissions)[] = ['templateExecutive', 'templateModern', 'buildWithProfile', 'pdfExport', 'aiAccess', 'atsFullInsights'];
 
 export async function previewSetUserPermission(email: string, key: string, value: boolean) {
   const user = await findTargetUser(email);

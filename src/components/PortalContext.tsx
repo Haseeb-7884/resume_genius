@@ -9,7 +9,7 @@ export interface PortalUser {
   tier: 'free' | 'standard' | 'premium';
   role: 'user' | 'admin';
   accessLevel: 'full' | 'medium' | 'limited';
-  permissions: { templateExecutive: boolean; templateModern: boolean; buildWithProfile: boolean; pdfExport: boolean; aiAccess: boolean };
+  permissions: { templateExecutive: boolean; templateModern: boolean; buildWithProfile: boolean; pdfExport: boolean; aiAccess: boolean; atsFullInsights: boolean };
   aiCredits: { remaining: number; used: number };
 }
 

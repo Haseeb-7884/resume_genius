@@ -20,6 +20,7 @@ const permissionLabels: { key: keyof UserPermissions; label: string }[] = [
   { key: 'buildWithProfile', label: 'Build with Profile' },
   { key: 'pdfExport', label: 'PDF export' },
   { key: 'aiAccess', label: 'AI Access (Spark)' },
+  { key: 'atsFullInsights', label: 'ATS Score — full insights & auto-correct' },
 ];
 
 export default function AdminAccessPage() {

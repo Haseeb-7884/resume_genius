@@ -7,6 +7,7 @@ export interface UserPermissions {
   buildWithProfile: boolean;
   pdfExport: boolean;
   aiAccess: boolean;
+  atsFullInsights: boolean;
 }
 
 export const DEFAULT_PERMISSIONS: UserPermissions = {
@@ -15,6 +16,7 @@ export const DEFAULT_PERMISSIONS: UserPermissions = {
   buildWithProfile: false,
   pdfExport: false,
   aiAccess: false,
+  atsFullInsights: false,
 };
 
 export interface AccessSubjectUser {
@@ -29,6 +31,10 @@ export interface EffectiveAccess {
   buildWithProfile: boolean;
   pdfExport: boolean;
   aiAccess: boolean;
+  // Full ATS-score breakdown (all insights) + Spark auto-correct on the
+  // free ATS checker tool — premium-only, same tier boundary as
+  // buildWithProfile/pdfExport. See src/app/api/ats-score/*.
+  atsFullInsights: boolean;
 }
 
 // Every gate in the app — template lock, PDF export, Build with Profile,
@@ -37,7 +43,7 @@ export interface EffectiveAccess {
 // means the two can't drift out of sync the way they did before.
 export function getEffectiveAccess(user: AccessSubjectUser): EffectiveAccess {
   if (user.accessLevel === 'full') {
-    return { templateExecutive: true, templateModern: true, buildWithProfile: true, pdfExport: true, aiAccess: true };
+    return { templateExecutive: true, templateModern: true, buildWithProfile: true, pdfExport: true, aiAccess: true, atsFullInsights: true };
   }
   if (user.accessLevel === 'medium') {
     const p = user.permissions || DEFAULT_PERMISSIONS;
@@ -47,6 +53,7 @@ export function getEffectiveAccess(user: AccessSubjectUser): EffectiveAccess {
       buildWithProfile: p.buildWithProfile,
       pdfExport: p.pdfExport,
       aiAccess: p.aiAccess,
+      atsFullInsights: p.atsFullInsights,
     };
   }
   // limited — the real, plan-driven default.
@@ -62,5 +69,6 @@ export function getEffectiveAccess(user: AccessSubjectUser): EffectiveAccess {
     buildWithProfile: premium,
     pdfExport: premium,
     aiAccess: standardOrAbove,
+    atsFullInsights: premium,
   };
 }
