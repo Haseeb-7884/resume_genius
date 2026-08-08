@@ -24,22 +24,28 @@ export default function CheckoutCallbackPage() {
 
 function CheckoutCallbackContent() {
   const searchParams = useSearchParams();
+  // `tracker` is what Safepay's own redirect reliably appends — see
+  // create-session's comment for why a custom `?payment=` param isn't used
+  // as the primary key here (it doesn't survive Safepay's own append
+  // logic cleanly). `payment` is read too, only as a fallback.
+  const tracker = searchParams.get('tracker');
   const paymentId = searchParams.get('payment');
   const [view, setView] = useState<ViewState>('checking');
   const [plan, setPlan] = useState<string | null>(null);
   const attemptsRef = useRef(0);
 
   useEffect(() => {
-    if (!paymentId) {
+    if (!tracker && !paymentId) {
       setView('error');
       return;
     }
 
     let cancelled = false;
+    const query = tracker ? `tracker=${encodeURIComponent(tracker)}` : `payment=${encodeURIComponent(paymentId!)}`;
 
     const poll = async () => {
       try {
-        const res = await fetch(`/api/payments/safepay/status?payment=${paymentId}`);
+        const res = await fetch(`/api/payments/safepay/status?${query}`);
         const data = await res.json();
         if (cancelled) return;
 
@@ -57,7 +63,7 @@ function CheckoutCallbackContent() {
 
     poll();
     return () => { cancelled = true; };
-  }, [paymentId]);
+  }, [tracker, paymentId]);
 
   const content = {
     checking: {

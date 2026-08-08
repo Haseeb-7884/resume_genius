@@ -12,11 +12,21 @@ export async function GET(req: NextRequest) {
   const session = getSessionFromRequest(req);
   if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
 
+  // `tracker` is the primary lookup key now — it's what Safepay's redirect
+  // reliably appends on its own (see create-session's comment on why a
+  // custom `?payment=` query param isn't used). `payment` is kept as a
+  // fallback for any other caller that might still pass our own id
+  // directly, but isn't relied on for the Safepay return flow anymore.
+  const tracker = req.nextUrl.searchParams.get('tracker');
   const paymentId = req.nextUrl.searchParams.get('payment');
-  if (!paymentId) return NextResponse.json({ error: 'Missing payment id' }, { status: 400 });
+  if (!tracker && !paymentId) {
+    return NextResponse.json({ error: 'Missing payment reference' }, { status: 400 });
+  }
 
   await dbConnect();
-  const payment = await Payment.findById(paymentId);
+  const payment = tracker
+    ? await Payment.findOne({ gatewayReference: tracker })
+    : await Payment.findById(paymentId);
   if (!payment) return NextResponse.json({ error: 'Payment not found' }, { status: 404 });
   if (payment.userId !== session.userId) return NextResponse.json({ error: 'Not authorized' }, { status: 403 });
 

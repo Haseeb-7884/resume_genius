@@ -40,7 +40,16 @@ export async function POST(req: NextRequest) {
     const { checkoutUrl, tracker } = await createSafepayCheckout({
       amountPkr,
       orderId: String(payment._id),
-      redirectUrl: `${origin}/checkout/callback?payment=${payment._id}`,
+      // Deliberately no query string of our own here — Safepay appends its
+      // own `?tracker=...` to this URL, and observed behavior is that it
+      // does so with a literal `?` regardless of whether one already
+      // exists, which would garble a `?payment=<id>` param we tried to add
+      // ourselves (producing `...callback?payment=xxx?tracker=yyy`, where
+      // everything after the first `?` — including the second literal `?`
+      // — is read as one payment value). The callback page looks the
+      // Payment up by `tracker` instead, which Safepay's docs guarantee is
+      // always appended cleanly to a bare URL.
+      redirectUrl: `${origin}/checkout/callback`,
       cancelUrl: `${origin}/checkout?plan=${plan}&canceled=1`,
     });
 
