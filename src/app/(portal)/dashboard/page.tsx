@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { FilePlus, Loader2, FileText, Trash2, Copy, UserRound, Check, Lock } from 'lucide-react';
+import { FilePlus, Loader2, FileText, Trash2, Copy, UserRound, Check, Lock, Sparkles, Clock } from 'lucide-react';
 import { getTemplateInfo } from '@/lib/templates';
 import { getEffectiveAccess } from '@/lib/access';
 import { usePortalUser } from '@/components/PortalContext';
@@ -14,6 +14,19 @@ interface ResumeSummary {
   templateId: string;
   updatedAt: string;
 }
+
+// Rotates daily (deterministic by date, not random — avoids a hydration
+// mismatch and still feels fresh across visits) rather than showing the
+// same plan-upsell messaging as the main thing on this page every time.
+const RESUME_TIPS = [
+  'Quantify at least one bullet per role — numbers catch a recruiter\'s eye faster than adjectives.',
+  'Keep your summary to 2–3 sentences. ATS systems weight keywords over prose.',
+  'Mirror the exact wording of the job posting for your key skills — many ATS filters match literally.',
+  'One page is still the safest bet unless you have 10+ years of experience.',
+  'Lead bullets with active verbs — "led", "built", "cut" — not "responsible for".',
+  'Save a tailored copy per application instead of reusing one resume everywhere.',
+  'List your most recent, most relevant experience first — recruiters skim top to bottom.',
+];
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -34,6 +47,11 @@ export default function DashboardPage() {
   }, []);
 
   const canUseProfile = getEffectiveAccess(user).buildWithProfile;
+
+  const lastEdited = resumes.length > 0
+    ? resumes.reduce((latest, r) => (new Date(r.updatedAt) > new Date(latest) ? r.updatedAt : latest), resumes[0].updatedAt)
+    : null;
+  const tipOfTheDay = RESUME_TIPS[new Date().getDate() % RESUME_TIPS.length];
 
   const handleCreate = async () => {
     setCreatingBlank(true);
@@ -120,6 +138,27 @@ export default function DashboardPage() {
             </button>
           </div>
         )}
+      </div>
+
+      <div className="grid sm:grid-cols-3 gap-4 mb-10">
+        <div className="border border-line rounded-2xl p-5">
+          <p className="font-[family-name:var(--font-data)] text-[11px] tracking-wider text-muted mb-1.5">RESUMES</p>
+          <p className="font-[family-name:var(--font-display)] text-2xl font-semibold text-graphite">{resumes.length}</p>
+        </div>
+        <div className="border border-line rounded-2xl p-5">
+          <p className="font-[family-name:var(--font-data)] text-[11px] tracking-wider text-muted mb-1.5 flex items-center gap-1.5">
+            <Clock className="w-3 h-3" /> LAST EDITED
+          </p>
+          <p className="font-[family-name:var(--font-display)] text-2xl font-semibold text-graphite">
+            {lastEdited ? new Date(lastEdited).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'}
+          </p>
+        </div>
+        <div className="border border-line rounded-2xl p-5 sm:col-span-1">
+          <p className="font-[family-name:var(--font-data)] text-[11px] tracking-wider text-accent mb-1.5 flex items-center gap-1.5">
+            <Sparkles className="w-3 h-3" /> TIP OF THE DAY
+          </p>
+          <p className="text-sm text-graphite leading-snug">{tipOfTheDay}</p>
+        </div>
       </div>
 
       {resumes.length === 0 ? (

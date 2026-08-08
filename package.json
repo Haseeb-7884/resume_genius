@@ -12,6 +12,7 @@
     "docx": "^9.7.1",
     "jsonwebtoken": "^9.0.3",
     "lucide-react": "^1.25.0",
+    "mammoth": "^1.8.0",
     "mongoose": "^9.7.4",
     "next": "16.2.10",
     "react": "19.2.4",

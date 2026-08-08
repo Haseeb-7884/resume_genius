@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Loader2, Check, RotateCcw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Loader2, Check, RotateCcw, Upload, Trash2, Sparkles, AlertCircle } from 'lucide-react';
 import TemplateRenderer from '@/components/templates/TemplateRenderer';
 import {
   TemplateSlot,
@@ -11,12 +11,27 @@ import {
   SECTION_LABELS,
   DEFAULT_TEMPLATE_CONFIGS,
   SAMPLE_RESUME_FOR_PREVIEW,
+  TEMPLATE_UPLOAD_REQUIREMENTS,
   isValidHexColor,
 } from '@/lib/templateStyle';
 import { TEMPLATES } from '@/lib/templates';
 
+interface UploadInfo {
+  fileName: string;
+  fontFamily: string;
+  sectionOrder: TemplateSectionKey[];
+  createdAt: string;
+}
+
+interface SlotOverview {
+  slot: TemplateSlot;
+  current: TemplateStyleConfig;
+  activeSource: 'system' | 'admin';
+  upload: UploadInfo | null;
+}
+
 export default function AdminTemplatesPage() {
-  const [configs, setConfigs] = useState<Record<TemplateSlot, TemplateStyleConfig> | null>(null);
+  const [overview, setOverview] = useState<Record<TemplateSlot, SlotOverview> | null>(null);
   const [activeSlot, setActiveSlot] = useState<TemplateSlot>('minimal');
   const [draft, setDraft] = useState<TemplateStyleConfig | null>(null);
   const [colorInput, setColorInput] = useState('');
@@ -25,14 +40,20 @@ export default function AdminTemplatesPage() {
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [activating, setActivating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     fetch('/api/admin/templates')
       .then((res) => res.json())
       .then((data) => {
-        if (data?.configs) {
-          setConfigs(data.configs);
-          setDraft(data.configs.minimal);
-          setColorInput(data.configs.minimal.accentColor);
+        if (data?.overview) {
+          setOverview(data.overview);
+          setDraft(data.overview.minimal.current);
+          setColorInput(data.overview.minimal.current.accentColor);
         }
         setLoading(false);
       });
@@ -40,17 +61,14 @@ export default function AdminTemplatesPage() {
 
   const switchSlot = (slot: TemplateSlot) => {
     setActiveSlot(slot);
-    const next = configs?.[slot] || DEFAULT_TEMPLATE_CONFIGS[slot];
+    const next = overview?.[slot]?.current || DEFAULT_TEMPLATE_CONFIGS[slot];
     setDraft(next);
     setColorInput(next.accentColor);
     setError(null);
     setSavedAt(null);
+    setUploadError(null);
   };
 
-  // Modern's layout only lets Summary/Experience move relative to each
-  // other in the main column — Skills/Education stay pinned to the
-  // sidebar. Rebuilding the full order preserves wherever those other
-  // keys sit, so this works regardless of how they're interleaved.
   const reorderableSections: TemplateSectionKey[] =
     !draft ? [] : activeSlot === 'modern'
       ? draft.sectionOrder.filter((k) => k === 'summary' || k === 'experience')
@@ -83,7 +101,7 @@ export default function AdminTemplatesPage() {
     const data = await res.json();
     setSaving(false);
     if (!res.ok) { setError(data.error || 'Something went wrong'); return; }
-    setConfigs((prev) => (prev ? { ...prev, [activeSlot]: data.config } : prev));
+    setOverview((prev) => prev && { ...prev, [activeSlot]: { ...prev[activeSlot], current: data.config } });
     setDraft(data.config);
     setSavedAt(Date.now());
   };
@@ -94,16 +112,70 @@ export default function AdminTemplatesPage() {
     setColorInput(def.accentColor);
   };
 
-  if (loading || !draft) {
+  const handleUpload = async (file: File) => {
+    setUploading(true);
+    setUploadError(null);
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await fetch(`/api/admin/templates/${activeSlot}/upload`, { method: 'POST', body: formData });
+    const data = await res.json();
+    setUploading(false);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (!res.ok) { setUploadError(data.error || 'Upload failed.'); return; }
+    setOverview((prev) => prev && {
+      ...prev,
+      [activeSlot]: { ...prev[activeSlot], current: data.config, activeSource: data.config.activeSource, upload: data.upload },
+    });
+    setDraft(data.config);
+    setColorInput(data.config.accentColor);
+  };
+
+  const handleDeleteUpload = async () => {
+    setDeleting(true);
+    setUploadError(null);
+    const res = await fetch(`/api/admin/templates/${activeSlot}/upload`, { method: 'DELETE' });
+    const data = await res.json();
+    setDeleting(false);
+    if (!res.ok) { setUploadError(data.error || 'Could not delete this upload.'); return; }
+    setOverview((prev) => prev && {
+      ...prev,
+      [activeSlot]: { ...prev[activeSlot], current: data.config, activeSource: data.config.activeSource, upload: null },
+    });
+    setDraft(data.config);
+    setColorInput(data.config.accentColor);
+  };
+
+  const handleActivate = async (source: 'system' | 'admin') => {
+    setActivating(true);
+    setUploadError(null);
+    const res = await fetch(`/api/admin/templates/${activeSlot}/activate`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source }),
+    });
+    const data = await res.json();
+    setActivating(false);
+    if (!res.ok) { setUploadError(data.error || 'Could not switch.'); return; }
+    setOverview((prev) => prev && {
+      ...prev,
+      [activeSlot]: { ...prev[activeSlot], current: data.config, activeSource: data.config.activeSource },
+    });
+    setDraft(data.config);
+    setColorInput(data.config.accentColor);
+  };
+
+  if (loading || !draft || !overview) {
     return <div className="min-h-screen flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin text-accent" /></div>;
   }
+
+  const slotOverview = overview[activeSlot];
 
   return (
     <div className="max-w-6xl mx-auto px-6 py-10 lg:py-16">
       <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-accent font-semibold mb-3">ADMIN PANEL</p>
       <h1 className="font-[family-name:var(--font-display)] text-3xl font-semibold text-graphite mb-2">Templates</h1>
       <p className="text-sm text-muted mb-8 max-w-2xl">
-        Customize the font, accent color, and section order for each of the 3 templates users see. Changes apply immediately to every resume on that template — there&apos;s no per-user opt-out.
+        Customize the font, accent color, and section order for each of the 3 templates users see, or upload your own sample per type. Changes apply immediately to every resume on that template — there&apos;s no per-user opt-out.
       </p>
 
       <div className="flex items-center gap-2 mb-8">
@@ -124,6 +196,88 @@ export default function AdminTemplatesPage() {
 
       <div className="grid lg:grid-cols-[380px_1fr] gap-8">
         <div className="space-y-6">
+          {/* Live source indicator + switch */}
+          <div className="border border-line rounded-2xl p-5">
+            <label className="font-[family-name:var(--font-data)] text-[11px] tracking-wider text-muted block mb-2">CURRENTLY LIVE</label>
+            <div className="flex items-center gap-2 mb-3">
+              <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${slotOverview.activeSource === 'admin' ? 'bg-accent/10 text-accent' : 'bg-graphite/5 text-muted'}`}>
+                {slotOverview.activeSource === 'admin' ? 'Your uploaded template' : 'System default'}
+              </span>
+            </div>
+            {slotOverview.upload && (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => handleActivate('system')}
+                  disabled={activating || slotOverview.activeSource === 'system'}
+                  className="flex-1 px-3 py-2 rounded-lg text-xs font-medium border border-line text-graphite hover:bg-cloud transition disabled:opacity-40"
+                >
+                  Use system default
+                </button>
+                <button
+                  onClick={() => handleActivate('admin')}
+                  disabled={activating || slotOverview.activeSource === 'admin'}
+                  className="flex-1 px-3 py-2 rounded-lg text-xs font-medium border border-line text-graphite hover:bg-cloud transition disabled:opacity-40"
+                >
+                  Use my upload
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Upload */}
+          <div className="border border-line rounded-2xl p-5">
+            <label className="font-[family-name:var(--font-data)] text-[11px] tracking-wider text-muted flex items-center gap-1.5 mb-2">
+              <Sparkles className="w-3 h-3 text-accent" /> UPLOAD A CUSTOM TEMPLATE
+            </label>
+            <p className="text-xs text-muted mb-3">{TEMPLATE_UPLOAD_REQUIREMENTS[activeSlot]}</p>
+
+            {slotOverview.upload ? (
+              <div className="flex items-center justify-between px-3.5 py-2.5 bg-cloud rounded-lg mb-2">
+                <div className="min-w-0">
+                  <p className="text-sm text-graphite font-medium truncate">{slotOverview.upload.fileName}</p>
+                  <p className="text-[11px] text-muted">
+                    Uploaded {new Date(slotOverview.upload.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                  </p>
+                </div>
+                <button
+                  onClick={handleDeleteUpload}
+                  disabled={deleting}
+                  className="p-2 text-muted hover:text-red-500 transition shrink-0"
+                  aria-label="Delete upload"
+                >
+                  {deleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                </button>
+              </div>
+            ) : (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".docx"
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) handleUpload(f); }}
+                  disabled={uploading}
+                  className="hidden"
+                  id="template-upload-input"
+                />
+                <label
+                  htmlFor="template-upload-input"
+                  className={`flex items-center justify-center gap-2 px-4 py-2.5 border border-dashed border-line rounded-xl text-sm text-muted hover:bg-cloud hover:text-graphite transition cursor-pointer ${uploading ? 'opacity-50 pointer-events-none' : ''}`}
+                >
+                  {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                  {uploading ? 'Analyzing…' : 'Upload .docx sample'}
+                </label>
+              </>
+            )}
+            {uploadError && (
+              <div className="flex items-start gap-1.5 mt-2 text-xs text-red-500">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" /> {uploadError}
+              </div>
+            )}
+            <p className="text-[11px] text-muted mt-2">
+              Only one custom upload per template — delete the current one before uploading a replacement. Spark checks it against the requirements above and picks a matching font and section order; you can fine-tune color and layout below either way.
+            </p>
+          </div>
+
           <div className="border border-line rounded-2xl p-5">
             <label className="font-[family-name:var(--font-data)] text-[11px] tracking-wider text-muted block mb-2">FONT</label>
             <select

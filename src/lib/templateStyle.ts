@@ -56,6 +56,26 @@ export const SECTION_LABELS: Record<TemplateSectionKey, string> = {
 export const ALL_SECTION_KEYS: TemplateSectionKey[] = ['summary', 'experience', 'education', 'skills'];
 export const ALL_TEMPLATE_SLOTS: TemplateSlot[] = ['minimal', 'executive', 'modern'];
 
+// Shown to the admin before they upload a custom template sample, and used
+// server-side (see src/lib/templateUploadAnalysis.ts) to check the upload
+// against — each slot's real component has a genuinely different layout,
+// so "fits the template" means something different per slot.
+export const TEMPLATE_UPLOAD_REQUIREMENTS: Record<TemplateSlot, string> = {
+  minimal: 'Single-column layout. Must clearly include an Experience section and an Education section. Keep it clean and understated — this slot is not built for a sidebar.',
+  executive: 'Single-column, centered-header layout. Must clearly include an Experience section and an Education section. Reads best in a formal, senior-level tone.',
+  modern: 'Two-column layout with a sidebar. Must clearly include Experience, Education, and Skills sections — Skills and Education anchor the sidebar column specifically.',
+};
+
+// Required section keys per slot, used by the deterministic keyword
+// pre-check before any AI call is made (see templateUploadAnalysis.ts) —
+// catches obviously-incomplete uploads for free, so Spark only ever
+// analyzes documents that already passed a basic sanity check.
+export const REQUIRED_SECTIONS_FOR_UPLOAD: Record<TemplateSlot, TemplateSectionKey[]> = {
+  minimal: ['experience', 'education'],
+  executive: ['experience', 'education'],
+  modern: ['experience', 'education', 'skills'],
+};
+
 // Matches the look every template already had before this system existed —
 // saving nothing changes nothing. Admin edits are additive from here.
 export const DEFAULT_TEMPLATE_CONFIGS: Record<TemplateSlot, TemplateStyleConfig> = {

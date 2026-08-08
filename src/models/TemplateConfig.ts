@@ -1,6 +1,8 @@
 import { Schema, models, model } from 'mongoose';
 import { TemplateSlot, TemplateFontFamily, TemplateSectionKey, SidebarPosition } from '@/lib/templateStyle';
 
+export type TemplateConfigSource = 'system' | 'admin';
+
 export interface ITemplateConfig {
   _id: string;
   slot: TemplateSlot;
@@ -8,6 +10,12 @@ export interface ITemplateConfig {
   accentColor: string;
   sectionOrder: TemplateSectionKey[];
   sidebarPosition: SidebarPosition;
+  // Which of the (at most 2) saved variants for this slot is currently
+  // live — the built-in system default, or the admin's uploaded-and-
+  // validated template (see TemplateUpload). Purely informational for the
+  // admin UI; this document's own fields are always what's actually
+  // served, regardless of source.
+  activeSource: TemplateConfigSource;
   updatedAt: Date;
 }
 
@@ -23,6 +31,7 @@ const TemplateConfigSchema = new Schema<ITemplateConfig>({
     default: ['summary', 'experience', 'education', 'skills'],
   },
   sidebarPosition: { type: String, enum: ['left', 'right'], default: 'left' },
+  activeSource: { type: String, enum: ['system', 'admin'], default: 'system' },
 }, { timestamps: true });
 
 export default models.TemplateConfig || model<ITemplateConfig>('TemplateConfig', TemplateConfigSchema);

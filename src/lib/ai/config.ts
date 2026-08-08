@@ -85,6 +85,73 @@ export async function callAiModel(prompt: string, maxTokens: number = AI_MAX_OUT
   return typeof text === 'string' ? text.trim() : '';
 }
 
+// Narrow, single-purpose prompt for analyzing an admin-uploaded template
+// sample — not a rewrite, so it gets its own system prompt rather than
+// reusing SPARK_SYSTEM_PROMPT. Strict JSON out, small token cap in both
+// directions (input text is truncated by the caller before this is ever
+// invoked, and precheckDocument in templateUploadAnalysis.ts already
+// filters out the obvious rejects for free, so this call only ever runs
+// on documents worth spending tokens on).
+const TEMPLATE_ANALYSIS_SYSTEM_PROMPT = `You review a resume document for fit against a named template type's requirements. Reply with strict JSON only, no prose, no markdown fences:
+{"ok": boolean, "reason": string (only if ok is false, one short sentence), "fontFamily": one of "inter"|"georgia"|"times"|"garamond"|"helvetica", "sectionOrder": array with exactly "summary","experience","education","skills" each once, in the order they appear in the document}
+Pick fontFamily by apparent tone (serif — georgia/times/garamond — for formal/executive, inter/helvetica for modern/minimal). If a required section named in the requirements is genuinely absent, set ok to false and name it in reason. Never invent content that isn't in the document.`;
+
+export interface TemplateAnalysisResponse {
+  ok: boolean;
+  reason?: string;
+  fontFamily?: string;
+  sectionOrder?: string[];
+}
+
+export async function analyzeTemplateUpload(
+  slot: string,
+  requirements: string,
+  documentText: string
+): Promise<TemplateAnalysisResponse> {
+  if (!AI_MODEL_AVAILABLE) {
+    throw new AiNotConfiguredError();
+  }
+
+  const userPrompt = `Template type: ${slot}\nRequirements: ${requirements}\n\nDocument text:\n${documentText.slice(0, 2500)}`;
+
+  const res = await fetch(`${GROQ_BASE_URL}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${GROQ_API_KEY}`,
+    },
+    body: JSON.stringify({
+      model: GROQ_MODEL,
+      messages: [
+        { role: 'system', content: TEMPLATE_ANALYSIS_SYSTEM_PROMPT },
+        { role: 'user', content: userPrompt },
+      ],
+      max_tokens: 200,
+      temperature: 0.2,
+      response_format: { type: 'json_object' },
+    }),
+  });
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error(`AI_MODEL_REQUEST_FAILED (${res.status}): ${body.slice(0, 300)}`);
+  }
+
+  const data = await res.json();
+  const raw = data?.choices?.[0]?.message?.content;
+  try {
+    const parsed = JSON.parse(raw);
+    return {
+      ok: !!parsed.ok,
+      reason: typeof parsed.reason === 'string' ? parsed.reason : undefined,
+      fontFamily: typeof parsed.fontFamily === 'string' ? parsed.fontFamily : undefined,
+      sectionOrder: Array.isArray(parsed.sectionOrder) ? parsed.sectionOrder : undefined,
+    };
+  } catch {
+    return { ok: false, reason: "Couldn't analyze this document — please try again." };
+  }
+}
+
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
   content: string | null;
