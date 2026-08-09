@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, Check, FileText, Gauge, DollarSign, ShieldCheck, LayoutTemplate, Sparkles } from 'lucide-react';
-import { STANDARD_PRICE_LABEL, PREMIUM_PRICE_LABEL, BILLING_PERIOD } from '@/lib/pricing';
-import PlanCtaButton from '@/components/PlanCtaButton';
+import PlanComparisonTable from '@/components/PlanComparisonTable';
 import TemplateGallery from '@/components/TemplateGallery';
 
 export const metadata: Metadata = {
@@ -206,63 +205,13 @@ export default function HomePage() {
           <Sparkles className="w-4 h-4 text-accent" />
           <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-accent font-semibold">PRICING</p>
         </div>
-        <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold mb-10 text-graphite">
+        <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold mb-3 text-graphite">
           Start free, upgrade when you need more
         </h2>
-        <div className="grid sm:grid-cols-3 gap-6">
-          <div className="rounded-2xl border border-line bg-white p-6">
-            <p className="font-semibold text-graphite mb-1">Free</p>
-            <p className="font-[family-name:var(--font-display)] text-2xl font-semibold text-graphite mb-1">$0</p>
-            <p className="text-sm text-muted mb-4">Everything you need to get started</p>
-            <ul className="space-y-2 text-sm text-graphite/80">
-              <li className="flex items-center gap-2"><Check className="w-4 h-4 text-accent shrink-0" /> Minimal template</li>
-              <li className="flex items-center gap-2"><Check className="w-4 h-4 text-accent shrink-0" /> Word document export, unlimited</li>
-              <li className="flex items-center gap-2"><Check className="w-4 h-4 text-accent shrink-0" /> Unlimited resumes, built from scratch</li>
-              <li className="flex items-center gap-2"><Check className="w-4 h-4 text-accent shrink-0" /> No credit card required</li>
-            </ul>
-            <PlanCtaButton
-              plan="free"
-              label="Get Started Free"
-              className="w-full mt-6 py-2.5 rounded-lg text-sm font-medium border border-line text-graphite hover:bg-cloud transition"
-            />
-          </div>
-
-          <div className="rounded-2xl border border-line bg-white p-6 relative">
-            <span className="absolute -top-3 left-6 px-2.5 py-0.5 rounded-full bg-accent text-white text-xs font-medium">Most popular</span>
-            <p className="font-semibold text-graphite mb-1 mt-2">Standard</p>
-            <p className="font-[family-name:var(--font-display)] text-2xl font-semibold text-graphite mb-1">
-              {STANDARD_PRICE_LABEL} <span className="text-sm font-normal text-muted">/ {BILLING_PERIOD}</span>
-            </p>
-            <p className="text-sm text-muted mb-4">Everything in Free, plus:</p>
-            <ul className="space-y-2 text-sm text-graphite/80">
-              <li className="flex items-center gap-2"><Check className="w-4 h-4 text-accent shrink-0" /> Executive &amp; Modern templates</li>
-              <li className="flex items-center gap-2"><Check className="w-4 h-4 text-accent shrink-0" /> Spark AI — regenerate your summary and bullet points</li>
-            </ul>
-            <PlanCtaButton
-              plan="standard"
-              label="Upgrade to Standard"
-              className="w-full mt-6 py-2.5 rounded-lg text-sm font-medium bg-accent text-white hover:bg-accent/90 transition"
-            />
-          </div>
-
-          <div className="rounded-2xl border-2 border-graphite bg-white p-6 relative">
-            <span className="absolute -top-3 left-6 px-2.5 py-0.5 rounded-full bg-graphite text-cloud text-xs font-medium">Premium</span>
-            <p className="font-semibold text-graphite mb-1 mt-2">Premium</p>
-            <p className="font-[family-name:var(--font-display)] text-2xl font-semibold text-graphite mb-1">
-              {PREMIUM_PRICE_LABEL} <span className="text-sm font-normal text-muted">/ {BILLING_PERIOD}</span>
-            </p>
-            <p className="text-sm text-muted mb-4">Everything in Standard, plus:</p>
-            <ul className="space-y-2 text-sm text-graphite/80">
-              <li className="flex items-center gap-2"><Check className="w-4 h-4 text-accent shrink-0" /> Build with Profile — fill your info once, reuse it everywhere</li>
-              <li className="flex items-center gap-2"><Check className="w-4 h-4 text-accent shrink-0" /> PDF export</li>
-            </ul>
-            <PlanCtaButton
-              plan="premium"
-              label="Upgrade to Premium"
-              className="w-full mt-6 py-2.5 rounded-lg text-sm font-medium bg-graphite text-white hover:bg-accent transition"
-            />
-          </div>
-        </div>
+        <p className="text-sm text-muted mb-10 max-w-2xl">
+          Every feature, side by side — including the ATS Score Checker, which is free on every plan, and what unlocks its full breakdown.
+        </p>
+        <PlanComparisonTable />
       </section>
 
       {/* Testimonials */}

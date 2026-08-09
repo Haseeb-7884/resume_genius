@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import axios from 'axios';
 import Safepay from '@sfpy/node-core';
 
 // Server-only wrapper around Safepay's hosted "Express Checkout" flow —
@@ -133,43 +134,45 @@ export class SafepayTrackerFetchError extends Error {
 // order-management updates unprompted by the shopper's browser (refunds,
 // disputes, etc.) — see /api/payments/safepay/webhook.
 //
-// Deliberately calls Safepay's REST endpoint directly with the platform's
-// own `fetch` instead of going through `@sfpy/node-core`'s
-// `reporter.payments.fetch()`. That SDK method has a real bug: its Axios
-// error handler (AxiosHttpClient.js) assumes every non-2xx response body is
-// shaped as `{error}`, `{message}`, or `{status:{errors:[...]}}` — any other
-// shape (which is exactly what got hit here) throws a raw
-// `TypeError: Cannot read properties of undefined (reading 'errors')`
-// instead of surfacing the actual HTTP status/body. That crash was
-// swallowed by this function's caller, silently breaking the whole
-// fallback with no diagnostic trail. Calling the endpoint directly avoids
-// the SDK's fragile error path entirely and lets failures carry a real
-// status code and body for logging.
+// Deliberately calls Safepay's REST endpoint directly with axios, rather
+// than going through `@sfpy/node-core`'s `reporter.payments.fetch()` (which
+// has a real bug — see git history) or the platform's native `fetch()`
+// (which, in production testing against Netlify's serverless environment,
+// showed wildly inconsistent latency up to ~10s and never surfaced a
+// result, vs. axios which is what the rest of this file already uses
+// successfully for session.setup/passport.create against this exact host).
+// axios is the proven-reliable transport here, so this stays consistent
+// with it rather than introducing a second HTTP client with different
+// networking behavior for just this one call.
 export async function fetchSafepayTracker(tracker: string): Promise<SafepayTrackerFetchResult> {
   if (!SAFEPAY_CONFIGURED) throw new SafepayNotConfiguredError();
 
-  const res = await fetch(`${SAFEPAY_HOST}/reporter/api/v1/payments/${encodeURIComponent(tracker)}`, {
-    method: 'GET',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      'x-sfpy-merchant-secret': SAFEPAY_SECRET_KEY,
-    },
-  });
-
-  const bodyText = await res.text();
-  if (!res.ok) {
-    throw new SafepayTrackerFetchError(res.status, bodyText);
-  }
-
-  let parsed: { data?: SafepayTrackerFetchResult };
   try {
-    parsed = JSON.parse(bodyText);
-  } catch {
-    throw new SafepayTrackerFetchError(res.status, bodyText);
-  }
+    const res = await axios.get(`${SAFEPAY_HOST}/reporter/api/v1/payments/${encodeURIComponent(tracker)}`, {
+      timeout: 8000,
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'x-sfpy-merchant-secret': SAFEPAY_SECRET_KEY,
+      },
+      validateStatus: () => true, // handle non-2xx ourselves below, never throw here
+    });
 
-  return parsed?.data ?? {};
+    if (res.status >= 400) {
+      const bodyText = typeof res.data === 'string' ? res.data : JSON.stringify(res.data);
+      throw new SafepayTrackerFetchError(res.status, bodyText);
+    }
+
+    return (res.data?.data ?? {}) as SafepayTrackerFetchResult;
+  } catch (err) {
+    if (err instanceof SafepayTrackerFetchError) throw err;
+    // Network-level failure (timeout, DNS, connection refused, etc.) —
+    // axios throws for these since validateStatus only covers HTTP
+    // responses that actually came back. Wrap with status 0 so callers can
+    // still tell this apart from a real HTTP error.
+    const message = err instanceof Error ? err.message : String(err);
+    throw new SafepayTrackerFetchError(0, message);
+  }
 }
 
 // Maps a tracker's `state` (see Safepay's Tracker states docs) to the three

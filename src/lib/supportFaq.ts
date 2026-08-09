@@ -23,7 +23,7 @@ export const FAQ_ENTRIES: FaqEntry[] = [
   {
     id: 'pricing',
     keywords: ['price', 'prices', 'pricing', 'cost', 'how much', 'plans'],
-    answer: `There are 3 plans: Free ($0 — Minimal template, unlimited Word exports), Standard (${STANDARD_PRICE_LABEL} ${BILLING_PERIOD} — adds the Executive and Modern templates plus Spark AI rewriting), and Premium (${PREMIUM_PRICE_LABEL} ${BILLING_PERIOD} — adds Build with Profile and PDF export).`,
+    answer: `There are 3 plans: Free ($0 — Minimal template, unlimited Word exports, and the ATS Score Checker), Standard (${STANDARD_PRICE_LABEL} ${BILLING_PERIOD} — adds the Executive and Modern templates plus Spark AI rewriting), and Premium (${PREMIUM_PRICE_LABEL} ${BILLING_PERIOD} — adds Build with Profile, PDF export, and the full ATS insights breakdown with Spark auto-correct). See the full feature comparison at /#pricing.`,
     linkKeys: ['pricing'],
   },
   {

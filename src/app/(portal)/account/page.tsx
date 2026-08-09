@@ -5,6 +5,17 @@ import { useRouter } from 'next/navigation';
 import { Check, Sparkles } from 'lucide-react';
 import { usePortalUser } from '@/components/PortalContext';
 import { STANDARD_PRICE_LABEL, PREMIUM_PRICE_LABEL, BILLING_PERIOD } from '@/lib/pricing';
+import { PLAN_FEATURES } from '@/lib/planFeatures';
+import PlanComparisonTable from '@/components/PlanComparisonTable';
+
+// Same PLAN_FEATURES data the marketing pricing table uses (see
+// src/lib/planFeatures.ts) — each card below shows the delta over the tier
+// beneath it ("everything in Free, plus:"), derived from that shared list
+// instead of a separately hand-maintained one, so this can't drift from the
+// marketing page's version again.
+const freeFeatures = PLAN_FEATURES.filter((f) => f.free);
+const standardOnlyFeatures = PLAN_FEATURES.filter((f) => f.standard && !f.free);
+const premiumOnlyFeatures = PLAN_FEATURES.filter((f) => f.premium && !f.standard);
 
 export default function AccountPage() {
   const router = useRouter();
@@ -46,10 +57,11 @@ export default function AccountPage() {
         <div className={`rounded-2xl border p-6 ${tier === 'free' ? 'border-2 border-graphite' : 'border-line'}`}>
           <p className="font-semibold text-graphite mb-1">Free</p>
           <p className="font-[family-name:var(--font-display)] text-xl font-semibold text-graphite mb-1">$0</p>
-          <p className="text-sm text-muted mb-4">Minimal template only</p>
+          <p className="text-sm text-muted mb-4">Everything you need to get started</p>
           <ul className="space-y-2 text-sm text-graphite/80 mb-5">
-            <li className="flex items-center gap-2"><Check className="w-4 h-4 text-accent shrink-0" /> Minimal template</li>
-            <li className="flex items-center gap-2"><Check className="w-4 h-4 text-accent shrink-0" /> Word export</li>
+            {freeFeatures.map((f) => (
+              <li key={f.label} className="flex items-center gap-2"><Check className="w-4 h-4 text-accent shrink-0" /> {f.label}</li>
+            ))}
           </ul>
           <button
             onClick={handleDowngrade}
@@ -68,8 +80,9 @@ export default function AccountPage() {
           </p>
           <p className="text-sm text-muted mb-4">Everything in Free, plus:</p>
           <ul className="space-y-2 text-sm text-graphite/80 mb-5">
-            <li className="flex items-center gap-2"><Check className="w-4 h-4 text-accent shrink-0" /> Executive &amp; Modern templates</li>
-            <li className="flex items-center gap-2"><Check className="w-4 h-4 text-accent shrink-0" /> Spark AI on your resume fields</li>
+            {standardOnlyFeatures.map((f) => (
+              <li key={f.label} className="flex items-center gap-2"><Check className="w-4 h-4 text-accent shrink-0" /> {f.label}</li>
+            ))}
           </ul>
           <button
             onClick={() => router.push('/checkout?plan=standard')}
@@ -90,8 +103,9 @@ export default function AccountPage() {
           </p>
           <p className="text-sm text-muted mb-4">Everything in Standard, plus:</p>
           <ul className="space-y-2 text-sm text-graphite/80 mb-5">
-            <li className="flex items-center gap-2"><Check className="w-4 h-4 text-accent shrink-0" /> Build with Profile</li>
-            <li className="flex items-center gap-2"><Check className="w-4 h-4 text-accent shrink-0" /> PDF export</li>
+            {premiumOnlyFeatures.map((f) => (
+              <li key={f.label} className="flex items-center gap-2"><Check className="w-4 h-4 text-accent shrink-0" /> {f.label}</li>
+            ))}
           </ul>
           <button
             onClick={() => router.push('/checkout?plan=premium')}
@@ -101,6 +115,11 @@ export default function AccountPage() {
             {tier === 'premium' ? 'Current plan' : 'Upgrade to Premium'}
           </button>
         </div>
+      </div>
+
+      <p className="font-semibold text-graphite mb-4">Full feature comparison</p>
+      <div className="mb-12">
+        <PlanComparisonTable showCtas={false} />
       </div>
 
       <div className="rounded-2xl border border-line p-6">
