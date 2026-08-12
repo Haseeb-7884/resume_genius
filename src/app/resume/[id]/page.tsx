@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Loader2, Plus, Trash2, Check, Palette, Download, Lock } from 'lucide-react';
+import { Loader2, Plus, Trash2, Check, Palette, Download, Lock, GripVertical } from 'lucide-react';
 import { ResumeData, Experience, Education } from '@/lib/resumeTypes';
 import { getTemplateInfo } from '@/lib/templates';
 import TemplateRenderer from '@/components/templates/TemplateRenderer';
@@ -14,6 +14,25 @@ import { getEffectiveAccess, EffectiveAccess } from '@/lib/access';
 import RichTextEditor from '@/components/RichTextEditor';
 import SparkPanel from '@/components/SparkPanel';
 import { TemplateStyleConfig } from '@/lib/templateStyle';
+
+// The 3 draggable content blocks (see the grip handles below). Summary
+// stays fixed under Personal Info — it's part of the header block in
+// every template, not a separately-movable card in this form — so only
+// these three ever get reordered by the user. On every plan: this isn't
+// a gated feature, so no access check wraps it.
+type MovableSectionKey = 'experience' | 'education' | 'skills';
+const DEFAULT_MOVABLE_ORDER: MovableSectionKey[] = ['experience', 'education', 'skills'];
+
+// Reads whatever's stored on the resume (which may be missing on older
+// resumes, or — defensively — corrupted/incomplete) and always returns
+// exactly the 3 movable keys, each exactly once.
+function getMovableOrder(resume: ResumeData): MovableSectionKey[] {
+  const stored = (resume.sectionOrder ?? []).filter(
+    (k): k is MovableSectionKey => k === 'experience' || k === 'education' || k === 'skills'
+  );
+  const missing = DEFAULT_MOVABLE_ORDER.filter((k) => !stored.includes(k));
+  return [...stored, ...missing];
+}
 
 const inputCls = 'w-full px-3.5 py-2.5 border border-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent transition';
 const labelCls = 'font-[family-name:var(--font-data)] text-[11px] tracking-wider text-muted block mb-1.5';
@@ -42,6 +61,7 @@ export default function ResumeEditorPage() {
   const [access, setAccess] = useState<EffectiveAccess>(DEFAULT_ACCESS);
   const [templateConfigs, setTemplateConfigs] = useState<Record<string, TemplateStyleConfig> | null>(null);
   const [sparkCredits, setSparkCredits] = useState(0);
+  const [draggedSection, setDraggedSection] = useState<MovableSectionKey | null>(null);
 
   useEffect(() => {
     fetch('/api/templates/config')
@@ -143,6 +163,26 @@ export default function ResumeEditorPage() {
   const removeEducation = (idx: number) => {
     if (!resume) return;
     update({ education: resume.education.filter((_, i) => i !== idx) });
+  };
+
+  // Dropping section `dragged` onto section `target` reorders just the 3
+  // movable blocks and saves immediately — same "act right away, don't
+  // wait for a blur" pattern as handleTemplateSelect, since there's no
+  // natural blur event for a drag gesture. 'summary' always stays pinned
+  // first so the header/summary block never moves out from under Personal
+  // Info in the form or in any rendered output.
+  const handleSectionDrop = (target: MovableSectionKey) => {
+    if (!resume || !draggedSection || draggedSection === target) { setDraggedSection(null); return; }
+    const current = getMovableOrder(resume);
+    const from = current.indexOf(draggedSection);
+    const to = current.indexOf(target);
+    const next = [...current];
+    next.splice(from, 1);
+    next.splice(to, 0, draggedSection);
+    const updated: ResumeData = { ...resume, sectionOrder: ['summary', ...next] };
+    setResume(updated);
+    save(updated);
+    setDraggedSection(null);
   };
 
   if (loading || !resume) {
@@ -259,133 +299,162 @@ export default function ResumeEditorPage() {
             </div>
           </section>
 
-          <section>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="font-semibold text-graphite">Experience</h2>
-              <button onClick={addExperience} className="flex items-center gap-1.5 text-sm text-accent font-medium">
-                <Plus className="w-4 h-4" /> Add
-              </button>
-            </div>
-            <div className="space-y-5">
-              {resume.experience.map((exp, idx) => (
-                <div key={idx} className="border border-line rounded-xl p-5">
-                  <div className="flex justify-end mb-2">
-                    <button onClick={() => { removeExperience(idx); handleBlurSave(); }} className="text-muted hover:text-red-500 transition">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                  <div className="grid sm:grid-cols-2 gap-4 mb-4">
-                    <div>
-                      <label className={labelCls}>COMPANY</label>
-                      <input className={inputCls} value={exp.company} onBlur={handleBlurSave}
-                        onChange={(e) => updateExperience(idx, 'company', e.target.value)} />
-                    </div>
-                    <div>
-                      <label className={labelCls}>POSITION</label>
-                      <input className={inputCls} value={exp.position} onBlur={handleBlurSave}
-                        onChange={(e) => updateExperience(idx, 'position', e.target.value)} />
-                    </div>
-                    <div>
-                      <label className={labelCls}>START DATE</label>
-                      <input type="month" className={inputCls} value={exp.startDate} onBlur={handleBlurSave}
-                        onChange={(e) => updateExperience(idx, 'startDate', e.target.value)} />
-                    </div>
-                    <div>
-                      <label className={labelCls}>END DATE</label>
-                      <input type="month" className={inputCls} disabled={exp.current} value={exp.current ? '' : exp.endDate} onBlur={handleBlurSave}
-                        onChange={(e) => updateExperience(idx, 'endDate', e.target.value)} />
-                    </div>
-                  </div>
-                  <label className="flex items-center gap-2 text-sm text-muted mb-3">
-                    <input type="checkbox" checked={exp.current}
-                      onChange={(e) => { updateExperience(idx, 'current', e.target.checked); handleBlurSave(); }} />
-                    I currently work here
-                  </label>
-                  <label className={labelCls}>KEY POINTS</label>
-                  <textarea rows={3} className={inputCls} value={exp.bullets.join('\n')} onBlur={handleBlurSave}
-                    onChange={(e) => updateExperience(idx, 'bullets', e.target.value.split('\n'))}
-                    placeholder="One achievement per line…" />
-                  {access.aiAccess && (
-                    <SparkPanel
-                      text={exp.bullets.join('\n')}
-                      field="resume_experience_bullets"
-                      isPlainText
-                      maxTokens={250}
-                      creditsRemaining={sparkCredits}
-                      onCreditsChange={setSparkCredits}
-                      onAccept={(rewritten) => {
-                        updateExperience(idx, 'bullets', rewritten.split('\n').map((b) => b.trim()).filter(Boolean));
-                        handleBlurSave();
-                      }}
-                    />
-                  )}
+          {/* Experience/Education/Skills render in whatever order the user
+              last dragged them into (default: this order) — drag the grip
+              handle next to a section title to move the whole section.
+              Available on every plan; nothing here is access-gated. */}
+          {getMovableOrder(resume).map((key) => (
+            <section
+              key={key}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => handleSectionDrop(key)}
+              className={draggedSection === key ? 'opacity-40 transition-opacity' : 'transition-opacity'}
+            >
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <span
+                    draggable
+                    onDragStart={() => setDraggedSection(key)}
+                    onDragEnd={() => setDraggedSection(null)}
+                    className="cursor-grab active:cursor-grabbing text-muted hover:text-graphite transition"
+                    title="Drag to reorder this section"
+                  >
+                    <GripVertical className="w-4 h-4" />
+                  </span>
+                  <h2 className="font-semibold text-graphite">
+                    {key === 'experience' ? 'Experience' : key === 'education' ? 'Education' : 'Skills'}
+                  </h2>
                 </div>
-              ))}
-              {resume.experience.length === 0 && <p className="text-sm text-muted">No experience added yet.</p>}
-            </div>
-          </section>
+                {key === 'experience' && (
+                  <button onClick={addExperience} className="flex items-center gap-1.5 text-sm text-accent font-medium">
+                    <Plus className="w-4 h-4" /> Add
+                  </button>
+                )}
+                {key === 'education' && (
+                  <button onClick={addEducation} className="flex items-center gap-1.5 text-sm text-accent font-medium">
+                    <Plus className="w-4 h-4" /> Add
+                  </button>
+                )}
+              </div>
 
-          <section>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="font-semibold text-graphite">Education</h2>
-              <button onClick={addEducation} className="flex items-center gap-1.5 text-sm text-accent font-medium">
-                <Plus className="w-4 h-4" /> Add
-              </button>
-            </div>
-            <div className="space-y-5">
-              {resume.education.map((edu, idx) => (
-                <div key={idx} className="border border-line rounded-xl p-5">
-                  <div className="flex justify-end mb-2">
-                    <button onClick={() => { removeEducation(idx); handleBlurSave(); }} className="text-muted hover:text-red-500 transition">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                  <div className="grid sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className={labelCls}>SCHOOL</label>
-                      <input className={inputCls} value={edu.school} onBlur={handleBlurSave}
-                        onChange={(e) => updateEducation(idx, 'school', e.target.value)} />
-                    </div>
-                    <div>
-                      <label className={labelCls}>DEGREE</label>
-                      <input className={inputCls} value={edu.degree} onBlur={handleBlurSave}
-                        onChange={(e) => updateEducation(idx, 'degree', e.target.value)} />
-                    </div>
-                    <div>
-                      <label className={labelCls}>FIELD OF STUDY</label>
-                      <input className={inputCls} value={edu.field} onBlur={handleBlurSave}
-                        onChange={(e) => updateEducation(idx, 'field', e.target.value)} />
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className={labelCls}>START</label>
-                        <input type="month" className={inputCls} value={edu.startDate} onBlur={handleBlurSave}
-                          onChange={(e) => updateEducation(idx, 'startDate', e.target.value)} />
+              {key === 'experience' && (
+                <div className="space-y-5">
+                  {resume.experience.map((exp, idx) => (
+                    <div key={idx} className="border border-line rounded-xl p-5">
+                      <div className="flex justify-end mb-2">
+                        <button onClick={() => { removeExperience(idx); handleBlurSave(); }} className="text-muted hover:text-red-500 transition">
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
-                      <div>
-                        <label className={labelCls}>END</label>
-                        <input type="month" className={inputCls} value={edu.endDate} onBlur={handleBlurSave}
-                          onChange={(e) => updateEducation(idx, 'endDate', e.target.value)} />
+                      <div className="grid sm:grid-cols-2 gap-4 mb-4">
+                        <div>
+                          <label className={labelCls}>COMPANY</label>
+                          <input className={inputCls} value={exp.company} onBlur={handleBlurSave}
+                            onChange={(e) => updateExperience(idx, 'company', e.target.value)} />
+                        </div>
+                        <div>
+                          <label className={labelCls}>POSITION</label>
+                          <input className={inputCls} value={exp.position} onBlur={handleBlurSave}
+                            onChange={(e) => updateExperience(idx, 'position', e.target.value)} />
+                        </div>
+                        <div>
+                          <label className={labelCls}>START DATE</label>
+                          <input type="month" className={inputCls} value={exp.startDate} onBlur={handleBlurSave}
+                            onChange={(e) => updateExperience(idx, 'startDate', e.target.value)} />
+                        </div>
+                        <div>
+                          <label className={labelCls}>END DATE</label>
+                          <input type="month" className={inputCls} disabled={exp.current} value={exp.current ? '' : exp.endDate} onBlur={handleBlurSave}
+                            onChange={(e) => updateExperience(idx, 'endDate', e.target.value)} />
+                        </div>
                       </div>
+                      <label className="flex items-center gap-2 text-sm text-muted mb-3">
+                        <input type="checkbox" checked={exp.current}
+                          onChange={(e) => { updateExperience(idx, 'current', e.target.checked); handleBlurSave(); }} />
+                        I currently work here
+                      </label>
+                      <label className={labelCls}>KEY POINTS</label>
+                      <textarea rows={3} className={inputCls} value={exp.bullets.join('\n')} onBlur={handleBlurSave}
+                        onChange={(e) => updateExperience(idx, 'bullets', e.target.value.split('\n'))}
+                        placeholder="One achievement per line…" />
+                      {access.aiAccess && (
+                        <SparkPanel
+                          text={exp.bullets.join('\n')}
+                          field="resume_experience_bullets"
+                          isPlainText
+                          maxTokens={250}
+                          creditsRemaining={sparkCredits}
+                          onCreditsChange={setSparkCredits}
+                          onAccept={(rewritten) => {
+                            updateExperience(idx, 'bullets', rewritten.split('\n').map((b) => b.trim()).filter(Boolean));
+                            handleBlurSave();
+                          }}
+                        />
+                      )}
                     </div>
-                  </div>
+                  ))}
+                  {resume.experience.length === 0 && <p className="text-sm text-muted">No experience added yet.</p>}
                 </div>
-              ))}
-              {resume.education.length === 0 && <p className="text-sm text-muted">No education added yet.</p>}
-            </div>
-          </section>
+              )}
 
-          <section>
-            <h2 className="font-semibold text-graphite mb-4">Skills</h2>
-            <label className={labelCls}>COMMA-SEPARATED</label>
-            <input
-              className={inputCls}
-              value={resume.skills.join(', ')}
-              onBlur={handleBlurSave}
-              onChange={(e) => update({ skills: e.target.value.split(',').map((s) => s.trim()) })}
-              placeholder="React, TypeScript, Figma…"
-            />
-          </section>
+              {key === 'education' && (
+                <div className="space-y-5">
+                  {resume.education.map((edu, idx) => (
+                    <div key={idx} className="border border-line rounded-xl p-5">
+                      <div className="flex justify-end mb-2">
+                        <button onClick={() => { removeEducation(idx); handleBlurSave(); }} className="text-muted hover:text-red-500 transition">
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <div className="grid sm:grid-cols-2 gap-4">
+                        <div>
+                          <label className={labelCls}>SCHOOL</label>
+                          <input className={inputCls} value={edu.school} onBlur={handleBlurSave}
+                            onChange={(e) => updateEducation(idx, 'school', e.target.value)} />
+                        </div>
+                        <div>
+                          <label className={labelCls}>DEGREE</label>
+                          <input className={inputCls} value={edu.degree} onBlur={handleBlurSave}
+                            onChange={(e) => updateEducation(idx, 'degree', e.target.value)} />
+                        </div>
+                        <div>
+                          <label className={labelCls}>FIELD OF STUDY</label>
+                          <input className={inputCls} value={edu.field} onBlur={handleBlurSave}
+                            onChange={(e) => updateEducation(idx, 'field', e.target.value)} />
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className={labelCls}>START</label>
+                            <input type="month" className={inputCls} value={edu.startDate} onBlur={handleBlurSave}
+                              onChange={(e) => updateEducation(idx, 'startDate', e.target.value)} />
+                          </div>
+                          <div>
+                            <label className={labelCls}>END</label>
+                            <input type="month" className={inputCls} value={edu.endDate} onBlur={handleBlurSave}
+                              onChange={(e) => updateEducation(idx, 'endDate', e.target.value)} />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {resume.education.length === 0 && <p className="text-sm text-muted">No education added yet.</p>}
+                </div>
+              )}
+
+              {key === 'skills' && (
+                <>
+                  <label className={labelCls}>COMMA-SEPARATED</label>
+                  <input
+                    className={inputCls}
+                    value={resume.skills.join(', ')}
+                    onBlur={handleBlurSave}
+                    onChange={(e) => update({ skills: e.target.value.split(',').map((s) => s.trim()) })}
+                    placeholder="React, TypeScript, Figma…"
+                  />
+                </>
+              )}
+            </section>
+          ))}
         </div>
 
         {/* Live preview column */}

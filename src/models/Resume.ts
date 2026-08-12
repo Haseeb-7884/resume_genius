@@ -32,6 +32,11 @@ export interface IResume {
   experience: IExperience[];
   education: IEducation[];
   skills: string[];
+  // User-controlled per-resume section order (drag-to-reorder in the
+  // editor) — a permutation of 'summary'/'experience'/'education'/'skills'.
+  // Defaults to the same order every template already rendered in before
+  // this existed, so nothing changes for resumes nobody has reordered yet.
+  sectionOrder: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -67,6 +72,7 @@ const ResumeSchema = new Schema<IResume>({
   experience: { type: [ExperienceSchema], default: [] },
   education: { type: [EducationSchema], default: [] },
   skills: { type: [String], default: [] },
+  sectionOrder: { type: [String], default: ['summary', 'experience', 'education', 'skills'] },
 }, { timestamps: true });
 
 export default models.Resume || model<IResume>('Resume', ResumeSchema);

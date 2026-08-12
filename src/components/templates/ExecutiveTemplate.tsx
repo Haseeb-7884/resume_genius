@@ -1,5 +1,5 @@
 import { ResumeData } from '@/lib/resumeTypes';
-import { TemplateStyleConfig, DEFAULT_TEMPLATE_CONFIGS, FONT_FAMILY_CSS } from '@/lib/templateStyle';
+import { TemplateStyleConfig, DEFAULT_TEMPLATE_CONFIGS, FONT_FAMILY_CSS, isValidSectionOrder } from '@/lib/templateStyle';
 
 interface Props {
   data: ResumeData;
@@ -13,6 +13,7 @@ interface Props {
 export default function ExecutiveTemplate({ data, style = DEFAULT_TEMPLATE_CONFIGS.executive }: Props) {
   const accent = style.accentColor;
   const fontFamily = FONT_FAMILY_CSS[style.fontFamily];
+  const order = isValidSectionOrder(data.sectionOrder) ? data.sectionOrder : style.sectionOrder;
 
   const sections: Record<string, React.ReactNode> = {
     summary: data.personalInfo.summary ? (
@@ -79,7 +80,7 @@ export default function ExecutiveTemplate({ data, style = DEFAULT_TEMPLATE_CONFI
         <div className="h-px w-full bg-gray-300" />
       </div>
 
-      {style.sectionOrder.map((key) => sections[key])}
+      {order.map((key) => sections[key])}
     </div>
   );
 }

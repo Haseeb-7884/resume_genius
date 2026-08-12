@@ -3,6 +3,7 @@ import { Document, Packer, Paragraph, TextRun, HeadingLevel } from 'docx';
 import dbConnect from '@/lib/mongodb';
 import Resume from '@/models/Resume';
 import { getSessionFromRequest } from '@/lib/auth';
+import { isValidSectionOrder, ALL_SECTION_KEYS, TemplateSectionKey } from '@/lib/templateStyle';
 
 // Word export — available to every tier. Builds a real, structured .docx
 // (not just a renamed HTML file), so it opens correctly in actual Word.
@@ -43,46 +44,67 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     new Paragraph({ text: '' }),
   ];
 
- if (resume.personalInfo.summary) {
+  // Each section's paragraphs, built independently of order — assembled
+  // below in whatever order the resume/template say sections should
+  // appear in (see the drag-to-reorder handles in the editor). Keeps this
+  // export visually consistent with the live preview and the printed PDF,
+  // which already both follow that same order via TemplateRenderer.
+  const sectionParagraphs: Record<TemplateSectionKey, Paragraph[]> = {
+    summary: [],
+    experience: [],
+    education: [],
+    skills: [],
+  };
+
+  if (resume.personalInfo.summary) {
     const summaryText = stripHtmlToText(resume.personalInfo.summary);
     for (const line of summaryText.split('\n').filter(Boolean)) {
-      children.push(new Paragraph({ text: line }));
+      sectionParagraphs.summary.push(new Paragraph({ text: line }));
     }
-    children.push(new Paragraph({ text: '' }));
+    sectionParagraphs.summary.push(new Paragraph({ text: '' }));
   }
 
   if (resume.experience.length > 0) {
-    children.push(new Paragraph({ text: 'Experience', heading: HeadingLevel.HEADING_1 }));
+    sectionParagraphs.experience.push(new Paragraph({ text: 'Experience', heading: HeadingLevel.HEADING_1 }));
     for (const exp of resume.experience) {
-      children.push(new Paragraph({
+      sectionParagraphs.experience.push(new Paragraph({
         children: [
           new TextRun({ text: `${exp.position || 'Position'} — ${exp.company || 'Company'}`, bold: true }),
           new TextRun({ text: `   ${exp.startDate} – ${exp.current ? 'Present' : exp.endDate}`, color: '888888' }),
         ],
       }));
       for (const bullet of exp.bullets.filter(Boolean)) {
-        children.push(new Paragraph({ text: bullet, bullet: { level: 0 } }));
+        sectionParagraphs.experience.push(new Paragraph({ text: bullet, bullet: { level: 0 } }));
       }
-      children.push(new Paragraph({ text: '' }));
+      sectionParagraphs.experience.push(new Paragraph({ text: '' }));
     }
   }
 
   if (resume.education.length > 0) {
-    children.push(new Paragraph({ text: 'Education', heading: HeadingLevel.HEADING_1 }));
+    sectionParagraphs.education.push(new Paragraph({ text: 'Education', heading: HeadingLevel.HEADING_1 }));
     for (const edu of resume.education) {
-      children.push(new Paragraph({
+      sectionParagraphs.education.push(new Paragraph({
         children: [
           new TextRun({ text: `${edu.degree}${edu.field ? `, ${edu.field}` : ''} — ${edu.school}`, bold: true }),
           new TextRun({ text: `   ${edu.startDate} – ${edu.endDate}`, color: '888888' }),
         ],
       }));
     }
-    children.push(new Paragraph({ text: '' }));
+    sectionParagraphs.education.push(new Paragraph({ text: '' }));
   }
 
   if (resume.skills.filter(Boolean).length > 0) {
-    children.push(new Paragraph({ text: 'Skills', heading: HeadingLevel.HEADING_1 }));
-    children.push(new Paragraph({ text: resume.skills.filter(Boolean).join(', ') }));
+    sectionParagraphs.skills.push(new Paragraph({ text: 'Skills', heading: HeadingLevel.HEADING_1 }));
+    sectionParagraphs.skills.push(new Paragraph({ text: resume.skills.filter(Boolean).join(', ') }));
+  }
+
+  // Narrowed via a plain local first — narrowing a custom type guard
+  // directly on a Mongoose document's property access doesn't reliably
+  // stick through to the property's later use.
+  const storedOrder: unknown = resume.sectionOrder;
+  const order: TemplateSectionKey[] = isValidSectionOrder(storedOrder) ? storedOrder : ALL_SECTION_KEYS;
+  for (const key of order) {
+    children.push(...sectionParagraphs[key]);
   }
 
   const doc = new Document({ sections: [{ children }] });

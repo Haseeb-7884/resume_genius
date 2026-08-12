@@ -1,5 +1,5 @@
 import { ResumeData } from '@/lib/resumeTypes';
-import { TemplateStyleConfig, DEFAULT_TEMPLATE_CONFIGS, FONT_FAMILY_CSS } from '@/lib/templateStyle';
+import { TemplateStyleConfig, DEFAULT_TEMPLATE_CONFIGS, FONT_FAMILY_CSS, isValidSectionOrder } from '@/lib/templateStyle';
 
 interface Props {
   data: ResumeData;
@@ -9,6 +9,9 @@ interface Props {
 export default function MinimalTemplate({ data, style = DEFAULT_TEMPLATE_CONFIGS.minimal }: Props) {
   const accent = style.accentColor;
   const fontFamily = FONT_FAMILY_CSS[style.fontFamily];
+  // The user's own drag-to-reorder choice (see the editor) wins over the
+  // admin's template-wide default, when they've actually set one.
+  const order = isValidSectionOrder(data.sectionOrder) ? data.sectionOrder : style.sectionOrder;
 
   const sections: Record<string, React.ReactNode> = {
     summary: data.personalInfo.summary ? (
@@ -72,7 +75,7 @@ export default function MinimalTemplate({ data, style = DEFAULT_TEMPLATE_CONFIGS
         <div className="h-[2px] w-10 mt-3" style={{ backgroundColor: accent }} />
       </div>
 
-      {style.sectionOrder.map((key) => sections[key])}
+      {order.map((key) => sections[key])}
     </div>
   );
 }

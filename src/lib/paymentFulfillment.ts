@@ -46,3 +46,34 @@ export async function markSafepayPaymentFailed(
   payment.metadata = { ...payment.metadata, safepayEvent: eventData, confirmedVia: source };
   await payment.save();
 }
+
+// Easypaisa, JazzCash, and Bank Transfer (see /api/payments/initiate) have
+// no real gateway wired up — nothing ever calls their tier upgrade
+// automatically the way Safepay's webhook/capture flow does for cards.
+// This is the manual equivalent: an admin reviews the submitted proof
+// (wallet phone number, or the sender name/reference for a bank transfer)
+// against their own bank/wallet statement, then approves or rejects from
+// /admin/payments. Same idempotency guard as the Safepay path, and the
+// same tier-upgrade logic, so a manually-approved payment behaves
+// identically to a gateway-confirmed one from here on.
+export async function markPaymentApprovedByAdmin(payment: PaymentDocument, adminEmail: string): Promise<void> {
+  if (payment.status === 'completed') return;
+
+  payment.status = 'completed';
+  payment.metadata = { ...payment.metadata, approvedBy: adminEmail, approvedAt: new Date().toISOString() };
+  await payment.save();
+
+  const tier = payment.plan as UserTier;
+  await User.findByIdAndUpdate(payment.userId, {
+    tier,
+    'aiCredits.remaining': CREDIT_GRANT_BY_TIER[tier],
+  });
+}
+
+export async function markPaymentRejectedByAdmin(payment: PaymentDocument, adminEmail: string): Promise<void> {
+  if (payment.status === 'completed') return;
+
+  payment.status = 'failed';
+  payment.metadata = { ...payment.metadata, rejectedBy: adminEmail, rejectedAt: new Date().toISOString() };
+  await payment.save();
+}

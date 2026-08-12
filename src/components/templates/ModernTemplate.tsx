@@ -1,5 +1,5 @@
 import { ResumeData } from '@/lib/resumeTypes';
-import { TemplateStyleConfig, DEFAULT_TEMPLATE_CONFIGS, FONT_FAMILY_CSS } from '@/lib/templateStyle';
+import { TemplateStyleConfig, DEFAULT_TEMPLATE_CONFIGS, FONT_FAMILY_CSS, isValidSectionOrder } from '@/lib/templateStyle';
 
 interface Props {
   data: ResumeData;
@@ -55,8 +55,11 @@ export default function ModernTemplate({ data, style = DEFAULT_TEMPLATE_CONFIGS.
   };
 
   // Only 'summary' and 'experience' live in the main column — filter the
-  // full 4-key order down to just those two, in their relative order.
-  const mainOrder = style.sectionOrder.filter((k) => k === 'summary' || k === 'experience');
+  // full 4-key order (the user's own drag-reordered choice, if they've set
+  // one, else the admin default) down to just those two, in their relative
+  // order.
+  const order = isValidSectionOrder(data.sectionOrder) ? data.sectionOrder : style.sectionOrder;
+  const mainOrder = order.filter((k) => k === 'summary' || k === 'experience');
 
   return (
     <div className={`bg-white flex ${sidebarOnRight ? 'flex-row-reverse' : ''} text-[13px] leading-snug`} style={{ minHeight: '11in', width: '8.5in', fontFamily }}>

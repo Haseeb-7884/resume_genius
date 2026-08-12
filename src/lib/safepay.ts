@@ -175,6 +175,48 @@ export async function fetchSafepayTracker(tracker: string): Promise<SafepayTrack
   }
 }
 
+// CyberSource card payments progress through an explicit action chain
+// (see the "Payment actions" docs — PAYER_AUTH_SETUP, GENERATE_CAPTURE_
+// CONTEXT, etc.), which Safepay's own hosted checkout page is supposed to
+// drive to completion before it redirects back to us. In practice, a
+// tracker can come back still sitting in TRACKER_AUTHORIZED — the card was
+// authorized (funds held, which is what shows up as "charged" to the
+// shopper) but never actually captured, so it never reaches TRACKER_ENDED
+// on its own. Per the docs, capture is supposed to happen automatically
+// "immediately after authorization" by default, but this call is the
+// documented recovery path for exactly this stuck state: POST an empty
+// body to /order/payments/v3/{tracker} to explicitly capture it.
+export async function captureSafepayPayment(tracker: string): Promise<SafepayTrackerFetchResult> {
+  if (!SAFEPAY_CONFIGURED) throw new SafepayNotConfiguredError();
+
+  try {
+    const res = await axios.post(
+      `${SAFEPAY_HOST}/order/payments/v3/${encodeURIComponent(tracker)}`,
+      {},
+      {
+        timeout: 8000,
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'x-sfpy-merchant-secret': SAFEPAY_SECRET_KEY,
+        },
+        validateStatus: () => true,
+      },
+    );
+
+    if (res.status >= 400) {
+      const bodyText = typeof res.data === 'string' ? res.data : JSON.stringify(res.data);
+      throw new SafepayTrackerFetchError(res.status, bodyText);
+    }
+
+    return (res.data?.data ?? {}) as SafepayTrackerFetchResult;
+  } catch (err) {
+    if (err instanceof SafepayTrackerFetchError) throw err;
+    const message = err instanceof Error ? err.message : String(err);
+    throw new SafepayTrackerFetchError(0, message);
+  }
+}
+
 // Maps a tracker's `state` (see Safepay's Tracker states docs) to the three
 // outcomes callers here care about. Only TRACKER_ENDED means the payment
 // actually went through; TRACKER_CANCELLED/TRACKER_EXPIRED are the two

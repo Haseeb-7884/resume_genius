@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Payment from '@/models/Payment';
 import { getSessionFromRequest } from '@/lib/auth';
-import { fetchSafepayTracker, interpretTrackerState, SafepayNotConfiguredError, SafepayTrackerFetchError } from '@/lib/safepay';
+import { fetchSafepayTracker, captureSafepayPayment, interpretTrackerState, SafepayNotConfiguredError, SafepayTrackerFetchError } from '@/lib/safepay';
 import { markSafepayPaymentCompleted, markSafepayPaymentFailed } from '@/lib/paymentFulfillment';
 
 // Mostly reports whatever's already in our own DB, which the webhook
@@ -53,7 +53,28 @@ export async function GET(req: NextRequest) {
 
     if (payment.status === 'pending' || payment.status === 'awaiting_verification') {
       try {
-        const result = await fetchSafepayTracker(tracker);
+        let result = await fetchSafepayTracker(tracker);
+
+        // CyberSource cards can land in TRACKER_AUTHORIZED and stall there —
+        // the shopper's card was charged (funds authorized/held) but the
+        // capture step that's supposed to happen "immediately after
+        // authorization" per Safepay's docs never completed, so the tracker
+        // never reaches TRACKER_ENDED on its own and this poll would loop
+        // forever. This is the documented recovery: explicitly capture it,
+        // then re-read whatever state that leaves the tracker in. See the
+        // comment on captureSafepayPayment in @/lib/safepay for the docs
+        // this is based on.
+        if (result.tracker?.state === 'TRACKER_AUTHORIZED') {
+          try {
+            result = await captureSafepayPayment(tracker);
+          } catch (captureErr) {
+            console.error(`Safepay capture failed for ${tracker}:`, captureErr);
+            // Fall through and interpret the pre-capture result below —
+            // still correctly reads as 'pending' rather than throwing the
+            // shopper into an error state over a recoverable hiccup.
+          }
+        }
+
         const outcome = interpretTrackerState(result.tracker?.state);
         if (outcome === 'completed') {
           await markSafepayPaymentCompleted(payment, result, 'status-poll');
