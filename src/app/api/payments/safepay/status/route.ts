@@ -44,16 +44,24 @@ export async function GET(req: NextRequest) {
     const payment = await Payment.findOne({ gatewayReference: tracker });
     if (!payment) return NextResponse.json({ error: 'Payment not found' }, { status: 404 });
 
-    // Surfaced only when the fallback actually errors — lets the return
-    // page's poll (and anyone inspecting the network tab) see exactly why,
-    // instead of a silent "still pending" with no trail. Not sensitive:
-    // it's just Safepay's own error response to a request we made with our
-    // own key, never anything we send back the other way.
-    let debug: { status: number; body: string } | undefined;
+    // Surfaced whenever the outcome is still 'pending' after this fallback
+    // runs — not just on a hard error — so anyone inspecting the network
+    // tab (or querying this endpoint directly) can see exactly which raw
+    // tracker state Safepay is reporting and whether a capture attempt was
+    // made, instead of an opaque "still pending" with no trail. This is
+    // what tells us apart "checkout genuinely isn't finished yet"
+    // (TRACKER_STARTED) from "stuck needing capture" (TRACKER_AUTHORIZED,
+    // capture attempted but didn't resolve it) from "old code still
+    // deployed" (this field wouldn't exist in the response at all). None of
+    // this is sensitive — it's Safepay's own state for a request made with
+    // our own key, never anything sent back the other way.
+    let debug: { state?: string; captureAttempted?: boolean; captureError?: string; fetchError?: { status: number; body: string } } | undefined;
 
     if (payment.status === 'pending' || payment.status === 'awaiting_verification') {
       try {
         let result = await fetchSafepayTracker(tracker);
+        let captureAttempted = false;
+        let captureError: string | undefined;
 
         // CyberSource cards can land in TRACKER_AUTHORIZED and stall there —
         // the shopper's card was charged (funds authorized/held) but the
@@ -65,10 +73,12 @@ export async function GET(req: NextRequest) {
         // comment on captureSafepayPayment in @/lib/safepay for the docs
         // this is based on.
         if (result.tracker?.state === 'TRACKER_AUTHORIZED') {
+          captureAttempted = true;
           try {
             result = await captureSafepayPayment(tracker);
           } catch (captureErr) {
             console.error(`Safepay capture failed for ${tracker}:`, captureErr);
+            captureError = captureErr instanceof Error ? captureErr.message.slice(0, 300) : String(captureErr);
             // Fall through and interpret the pre-capture result below —
             // still correctly reads as 'pending' rather than throwing the
             // shopper into an error state over a recoverable hiccup.
@@ -80,8 +90,9 @@ export async function GET(req: NextRequest) {
           await markSafepayPaymentCompleted(payment, result, 'status-poll');
         } else if (outcome === 'failed') {
           await markSafepayPaymentFailed(payment, result, 'status-poll');
+        } else {
+          debug = { state: result.tracker?.state, captureAttempted, ...(captureError ? { captureError } : {}) };
         }
-        // outcome === 'pending' — leave as-is, the return page keeps polling.
       } catch (err) {
         // Don't fail the poll over this — worst case the shopper keeps
         // seeing "Confirming your payment…" until the webhook lands (if
@@ -89,7 +100,7 @@ export async function GET(req: NextRequest) {
         if (!(err instanceof SafepayNotConfiguredError)) {
           console.error(`Safepay tracker fetch failed for ${tracker}:`, err);
           if (err instanceof SafepayTrackerFetchError) {
-            debug = { status: err.status, body: err.body.slice(0, 300) };
+            debug = { fetchError: { status: err.status, body: err.body.slice(0, 300) } };
           }
         }
       }
