@@ -45,6 +45,16 @@ export default function SparkSupportWidget() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [turns, sending]);
 
+  // Lets any other component on the page open this same widget — e.g. the
+  // homepage's "Meet Spark" section's CTA — without prop-drilling or a
+  // context provider just for one open/close boolean. Anyone can dispatch
+  // `window.dispatchEvent(new Event('spark-widget:open'))`.
+  useEffect(() => {
+    const handler = () => setOpen(true);
+    window.addEventListener('spark-widget:open', handler);
+    return () => window.removeEventListener('spark-widget:open', handler);
+  }, []);
+
   // Hidden on admin screens — that surface already has its own, more
   // capable Spark assistant (src/app/api/admin/spark-chat), and mixing the
   // two would be confusing about what each one can actually do.

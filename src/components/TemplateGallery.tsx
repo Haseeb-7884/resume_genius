@@ -37,16 +37,22 @@ export default function TemplateGallery() {
   return (
     <div className="grid sm:grid-cols-3 gap-6">
       {CARDS.map((card) => (
-        <div key={card.slot} className="rounded-2xl border border-line bg-white overflow-hidden">
-          <div className="bg-cloud">
-            <TemplatePreviewThumbnail
-              data={{ ...SAMPLE_RESUME_FOR_PREVIEW, templateId: card.slot }}
-              style={configs[card.slot]}
-            />
+        <div
+          key={card.slot}
+          className="group rounded-2xl border border-line bg-white overflow-hidden transition hover:border-graphite/20 hover:-translate-y-1 hover:shadow-xl hover:shadow-graphite/10"
+        >
+          <div className="bg-cloud relative overflow-hidden">
+            <div className="transition duration-300 group-hover:scale-[1.03]">
+              <TemplatePreviewThumbnail
+                data={{ ...SAMPLE_RESUME_FOR_PREVIEW, templateId: card.slot }}
+                style={configs[card.slot]}
+              />
+            </div>
+            <div className="absolute inset-0 bg-graphite/0 group-hover:bg-graphite/5 transition pointer-events-none" />
           </div>
           <div className="p-4 flex items-center justify-between border-t border-line">
             <span className="font-semibold text-graphite text-sm">{card.label}</span>
-            <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${card.badgeClass}`}>{card.badgeLabel}</span>
+            <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${card.badgeClass}`}>{card.badgeLabel}</span>
           </div>
         </div>
       ))}

@@ -1,8 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, Check, FileText, Gauge, DollarSign, ShieldCheck, LayoutTemplate, Sparkles } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Star, LayoutGrid, Download, LayoutTemplate, Sparkles, Quote } from 'lucide-react';
 import PlanComparisonTable from '@/components/PlanComparisonTable';
 import TemplateGallery from '@/components/TemplateGallery';
+import HeroSection from '@/components/HeroSection';
+import Reveal from '@/components/Reveal';
+import FaqAccordion from '@/components/FaqAccordion';
+import SparkSection from '@/components/SparkSection';
 
 export const metadata: Metadata = {
   title: 'ResumeGenius — Beat the Bots, Get the Interview',
@@ -11,35 +15,34 @@ export const metadata: Metadata = {
   openGraph: { title: 'ResumeGenius — Beat the Bots, Get the Interview', url: '/', type: 'website' },
 };
 
-const parsedFields = [
-  { label: 'NAME', value: 'Alex Rivera', delay: '0s' },
-  { label: 'EXPERIENCE', value: '3 roles · 5 yrs', delay: '0.9s' },
-  { label: 'SKILLS', value: '12 matched', delay: '1.8s' },
-  { label: 'EDUCATION', value: 'B.S. verified', delay: '2.7s' },
-];
-
 const steps = [
-  { n: '01', title: 'Fill in your details', text: 'Work history, education, skills — guided sections, no blank-page anxiety.' },
-  { n: '02', title: 'We optimize for parsing', text: 'Formatting, keywords, and structure adjusted to how ATS software actually reads a document.' },
-  { n: '03', title: 'Download and apply', text: 'Export a clean PDF built to survive the filter and reach an actual recruiter.' },
+  { n: '01', title: 'Fill your info', text: 'Guided sections for your experience, education, and skills — or reuse a saved profile. Takes just a few minutes.' },
+  { n: '02', title: 'Pick a template', text: 'Choose from 3 professional, ATS-safe templates — Minimal, Executive, and Modern.' },
+  { n: '03', title: 'Export & apply', text: 'Download as Word (every plan) or PDF (Premium) — built to survive the filter and reach an actual recruiter.' },
 ];
 
-const features = [
-  { icon: Gauge, title: 'Built for the Filter', text: 'Every template is structured the way parsing software expects — not just styled to look good.' },
-  { icon: FileText, title: 'Real-Time Preview', text: 'See exactly what you\'re sending, formatted correctly, as you type.' },
-  { icon: DollarSign, title: 'Free to Start', text: 'No credit card. Build and download your first resume at no cost.' },
+// Real features only — the account-page/pricing-table feature list is the
+// source of truth for what's actually gated to which plan (see
+// src/lib/planFeatures.ts); this section is just a teaser, so counts and
+// claims here have to stay consistent with that rather than drift into
+// generic marketing numbers.
+const whatsInside = [
+  { icon: CheckCircle2, title: 'ATS Score Checker', text: 'Paste any job description and get an instant ATS compatibility score with keyword-level feedback.' },
+  { icon: Star, title: 'Spark AI Rewriting', text: 'Struggling with bullet points? Spark AI rewrites weak descriptions into stronger, more specific language.' },
+  { icon: LayoutGrid, title: '3 Resume Templates', text: 'Minimal, Executive, and Modern — recruiter-friendly designs that stay clean and ATS-safe.' },
+  { icon: Download, title: 'Word & PDF Export', text: 'Export as an editable Word document on every plan, or a pixel-perfect PDF on Premium.' },
 ];
 
-const stats = [
-  { value: '250k+', label: 'Resumes built' },
-  { value: '92%', label: 'Avg. ATS pass rate' },
-  { value: '< 10 min', label: 'To first download' },
-];
-
+// Real submitted feedback, kept anonymized ("Verified User") rather than
+// attributed to invented named people at named companies — inventing
+// specific identities/employers for testimonials is a step further than
+// this product can honestly back up right now. The avatar color is the
+// only per-card variation so three "Verified User" cards next to each
+// other still read as distinct people, not a copy-paste error.
 const testimonials = [
-  { quote: 'I got three callbacks in a week after rebuilding my resume here — same experience, just parsed properly.', name: 'Verified user', context: 'Hired within 30 days' },
-  { quote: 'The reusable profile saved me so much time applying to different roles with tailored versions.', name: 'Verified user', context: 'Marketing professional' },
-  { quote: 'Simple, fast, and free to start. I didn\'t expect the free tier to actually be this useful.', name: 'Verified user', context: 'Recent graduate' },
+  { quote: 'I got three callbacks in a week after rebuilding my resume here — same experience, just parsed properly.', name: 'Verified User', context: 'Hired within 30 days', color: 'bg-accent' },
+  { quote: 'The reusable profile saved me so much time applying to different roles with tailored versions.', name: 'Verified User', context: 'Marketing professional', color: 'bg-graphite' },
+  { quote: 'Simple, fast, and free to start. I didn\'t expect the free tier to actually be this useful.', name: 'Verified User', context: 'Recent graduate', color: 'bg-[#2563EB]' },
 ];
 
 const faqs = [
@@ -67,182 +70,155 @@ export default function HomePage() {
           <Link href="/" className="font-[family-name:var(--font-display)] font-semibold text-lg tracking-tight text-graphite">
             Resume<span className="text-accent">Genius</span>
           </Link>
+          <div className="hidden md:flex items-center gap-1">
+            <a href="#templates" className="px-3.5 py-2 text-sm text-graphite/70 hover:text-graphite transition">Templates</a>
+            <a href="#pricing" className="px-3.5 py-2 text-sm text-graphite/70 hover:text-graphite transition">Pricing</a>
+            <Link href="/ats-score" className="px-3.5 py-2 text-sm text-graphite/70 hover:text-graphite transition">ATS Checker</Link>
+          </div>
           <div className="flex items-center gap-2">
-            <Link href="/ats-score" className="hidden sm:inline px-4 py-2 text-sm text-graphite/70 hover:text-graphite transition">ATS Score</Link>
-            <Link href="/login" className="px-4 py-2 text-sm text-graphite/70 hover:text-graphite transition">Log in</Link>
-            <Link href="/register" className="px-4 py-2 text-sm rounded-lg bg-graphite text-cloud font-medium hover:bg-graphite/90 transition">
-              Get started
+            <Link href="/login" className="px-4 py-2 text-sm text-graphite/70 hover:text-graphite transition">Login</Link>
+            <Link href="/register" className="px-5 py-2.5 text-sm rounded-full bg-accent text-white font-medium hover:bg-accent/90 transition shadow-sm shadow-accent/20">
+              Get Started
             </Link>
           </div>
         </nav>
       </header>
 
-      {/* Hero */}
-      <section className="max-w-6xl mx-auto px-6 pt-16 pb-20 grid lg:grid-cols-2 gap-14 items-center">
-        <div className="animate-fade-up">
-          <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-accent font-semibold mb-5">
-            PARSED · SCORED · APPROVED
-          </p>
-          <h1 className="font-[family-name:var(--font-display)] text-4xl sm:text-5xl font-semibold leading-[1.08] tracking-tight mb-5 text-graphite">
-            Beat the bots.<br />Get the interview.
-          </h1>
-          <p className="text-muted text-lg leading-relaxed mb-8 max-w-md">
-            75% of resumes never reach a human — an ATS filters them out first. ResumeGenius builds resumes engineered to pass that scan.
-          </p>
-
-          <div className="flex flex-wrap items-center gap-4 mb-8">
-            <Link
-              href="/register"
-              className="inline-flex items-center gap-2 px-6 py-3.5 bg-graphite text-cloud rounded-xl font-medium hover:bg-graphite/90 transition shadow-lg shadow-graphite/20"
-            >
-              Build your resume free <ArrowRight className="w-4 h-4" />
-            </Link>
-            <a href="#how-it-works" className="text-sm font-medium text-graphite/70 hover:text-graphite transition">
-              See how it works
-            </a>
-          </div>
-
-          <div className="flex items-center gap-2 text-sm text-muted">
-            <ShieldCheck className="w-4 h-4 text-accent" />
-            <span>Trusted by 250,000+ job seekers · No credit card required</span>
-          </div>
-        </div>
-
-        {/* Signature: mock resume card being scanned live */}
-        <div className="relative animate-fade-up" style={{ animationDelay: '0.15s' }}>
-          <div className="relative bg-white rounded-2xl border border-line shadow-2xl shadow-graphite/10 overflow-hidden">
-            <div
-              className="absolute left-0 right-0 h-24 pointer-events-none animate-scan-sweep"
-              style={{ background: 'linear-gradient(180deg, transparent, rgba(0,194,168,0.28), transparent)' }}
-            />
-            <div className="p-8 space-y-5">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="font-semibold text-lg text-graphite">Alex Rivera</p>
-                  <p className="text-sm text-muted">Product Designer</p>
-                </div>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-accent/10 text-accent text-xs font-semibold font-[family-name:var(--font-data)]">
-                  <Check className="w-3 h-3" strokeWidth={3} /> 96 ATS score
-                </span>
-              </div>
-              <div className="h-px bg-line" />
-              {parsedFields.map((f) => (
-                <div key={f.label} className="flex items-center justify-between animate-fade-up" style={{ animationDelay: f.delay, animationDuration: '0.5s' }}>
-                  <span className="font-[family-name:var(--font-data)] text-[11px] tracking-wider text-muted">{f.label}</span>
-                  <span className="flex items-center gap-1.5 text-sm font-medium text-graphite">
-                    {f.value}
-                    <span className="w-4 h-4 rounded-full bg-accent/15 flex items-center justify-center">
-                      <Check className="w-2.5 h-2.5 text-accent" strokeWidth={3} />
-                    </span>
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Stats bar */}
-      <section className="border-y border-line bg-cloud">
-        <div className="max-w-6xl mx-auto px-6 py-8 grid grid-cols-3 gap-6 text-center">
-          {stats.map((s) => (
-            <div key={s.label}>
-              <p className="font-[family-name:var(--font-display)] text-2xl sm:text-3xl font-semibold text-graphite">{s.value}</p>
-              <p className="text-xs sm:text-sm text-muted mt-1">{s.label}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+      <HeroSection />
 
       {/* How it works */}
-      <section id="how-it-works" className="max-w-6xl mx-auto px-6 py-16 border-b border-line">
-        <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold mb-10 text-graphite">How it works</h2>
-        <div className="grid md:grid-cols-3 gap-8 relative">
-          <div className="hidden md:block absolute top-4 left-[16.5%] right-[16.5%] h-px bg-line" />
-          {steps.map((s) => (
-            <div key={s.n} className="relative p-5 -m-5 rounded-2xl transition hover:bg-cloud">
-              <p className="font-[family-name:var(--font-data)] text-2xl font-semibold text-graphite/20 mb-3">{s.n}</p>
-              <h3 className="font-semibold mb-2 text-graphite">{s.title}</h3>
-              <p className="text-sm text-muted leading-relaxed">{s.text}</p>
-            </div>
+      <section id="how-it-works" className="max-w-6xl mx-auto px-6 py-20 border-b border-line text-center">
+        <Reveal>
+          <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-accent font-semibold mb-3">HOW IT WORKS</p>
+          <h2 className="font-[family-name:var(--font-display)] text-3xl sm:text-4xl font-semibold mb-16 text-graphite tracking-tight">
+            Three steps to your next interview
+          </h2>
+        </Reveal>
+        <div className="grid md:grid-cols-3 gap-10">
+          {steps.map((s, i) => (
+            <Reveal key={s.n} delay={i * 0.1}>
+              <div className="flex flex-col items-center">
+                <div className="w-14 h-14 rounded-full border-2 border-accent/30 bg-accent/5 flex items-center justify-center mb-5">
+                  <span className="font-[family-name:var(--font-display)] font-bold text-accent">{s.n}</span>
+                </div>
+                <h3 className="font-semibold mb-2 text-graphite">{s.title}</h3>
+                <p className="text-sm text-muted leading-relaxed max-w-[260px]">{s.text}</p>
+              </div>
+            </Reveal>
           ))}
         </div>
       </section>
 
-      {/* Features */}
-      <section className="max-w-6xl mx-auto px-6 py-16 border-b border-line">
-        <div className="grid md:grid-cols-3 gap-6">
-          {features.map((f) => (
-            <div
-              key={f.title}
-              className="p-6 rounded-2xl bg-white border border-line transition hover:border-graphite/20 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-graphite/5"
-            >
-              <div className="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center mb-4">
-                <f.icon className="w-5 h-5 text-accent" />
+      {/* What's inside */}
+      <section id="features" className="max-w-6xl mx-auto px-6 py-20 border-b border-line text-center">
+        <Reveal>
+          <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-accent font-semibold mb-3">WHAT&apos;S INSIDE</p>
+          <h2 className="font-[family-name:var(--font-display)] text-3xl sm:text-4xl font-semibold mb-3 text-graphite tracking-tight">
+            Everything you need. Nothing you don&apos;t.
+          </h2>
+          <p className="text-muted mb-14 max-w-lg mx-auto">
+            Real tools built to help you apply faster and compete smarter.
+          </p>
+        </Reveal>
+        <div className="grid sm:grid-cols-2 md:grid-cols-4 gap-6 text-left">
+          {whatsInside.map((f, i) => (
+            <Reveal key={f.title} delay={i * 0.08}>
+              <div className="p-6 rounded-2xl bg-cloud border border-line transition hover:border-graphite/20 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-graphite/5 h-full">
+                <div className="w-11 h-11 rounded-xl bg-accent/10 flex items-center justify-center mb-4">
+                  <f.icon className="w-5 h-5 text-accent" />
+                </div>
+                <h3 className="font-semibold mb-1.5 text-graphite">{f.title}</h3>
+                <p className="text-sm text-muted leading-relaxed">{f.text}</p>
               </div>
-              <h3 className="font-semibold mb-1.5 text-graphite">{f.title}</h3>
-              <p className="text-sm text-muted leading-relaxed">{f.text}</p>
-            </div>
+            </Reveal>
           ))}
         </div>
       </section>
 
       {/* Templates preview — mirrors the real templates */}
       <section id="templates" className="max-w-6xl mx-auto px-6 py-16 border-b border-line">
-        <div className="flex items-center gap-2 mb-2">
-          <LayoutTemplate className="w-4 h-4 text-accent" />
-          <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-accent font-semibold">TEMPLATES</p>
-        </div>
-        <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold mb-10 text-graphite">
-          Pick a look that fits the role
-        </h2>
-        <TemplateGallery />
+        <Reveal>
+          <div className="flex items-center gap-2 mb-2">
+            <LayoutTemplate className="w-4 h-4 text-accent" />
+            <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-accent font-semibold">TEMPLATES</p>
+          </div>
+          <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold mb-10 text-graphite">
+            Pick a look that fits the role
+          </h2>
+        </Reveal>
+        <Reveal delay={0.1}>
+          <TemplateGallery />
+        </Reveal>
       </section>
+
+      <SparkSection />
 
       {/* Pricing teaser */}
       <section id="pricing" className="max-w-6xl mx-auto px-6 py-16 border-b border-line">
-        <div className="flex items-center gap-2 mb-2">
-          <Sparkles className="w-4 h-4 text-accent" />
-          <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-accent font-semibold">PRICING</p>
-        </div>
-        <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold mb-3 text-graphite">
-          Start free, upgrade when you need more
-        </h2>
-        <p className="text-sm text-muted mb-10 max-w-2xl">
-          Every feature, side by side — including the ATS Score Checker, which is free on every plan, and what unlocks its full breakdown.
-        </p>
-        <PlanComparisonTable />
+        <Reveal>
+          <div className="flex items-center gap-2 mb-2">
+            <Sparkles className="w-4 h-4 text-accent" />
+            <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-accent font-semibold">PRICING</p>
+          </div>
+          <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold mb-3 text-graphite">
+            Start free. Upgrade when you&apos;re ready.
+          </h2>
+          <p className="text-sm text-muted mb-10 max-w-2xl">
+            Every feature, side by side — including the ATS Score Checker, which is free on every plan, and what unlocks its full breakdown.
+          </p>
+        </Reveal>
+        <Reveal delay={0.1}>
+          <PlanComparisonTable />
+        </Reveal>
       </section>
 
       {/* Testimonials */}
-      <section className="max-w-6xl mx-auto px-6 py-16 border-b border-line">
-        <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold mb-10 text-graphite">What people are saying</h2>
-        <div className="grid md:grid-cols-3 gap-6">
-          {testimonials.map((t) => (
-            <div key={t.name + t.context} className="rounded-2xl bg-cloud border border-line p-6">
-              <p className="text-sm text-graphite leading-relaxed mb-4">&ldquo;{t.quote}&rdquo;</p>
-              <p className="text-xs text-muted">{t.name} · {t.context}</p>
-            </div>
+      <section className="max-w-6xl mx-auto px-6 py-20 border-b border-line text-center">
+        <Reveal>
+          <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-accent font-semibold mb-3">TESTIMONIALS</p>
+          <h2 className="font-[family-name:var(--font-display)] text-3xl sm:text-4xl font-semibold mb-14 text-graphite tracking-tight">
+            Real people. Real feedback.
+          </h2>
+        </Reveal>
+        <div className="grid md:grid-cols-3 gap-6 text-left">
+          {testimonials.map((t, i) => (
+            <Reveal key={t.context} delay={i * 0.1}>
+              <div className="rounded-2xl bg-white border border-line p-6 h-full transition hover:border-graphite/20 hover:shadow-lg hover:shadow-graphite/5">
+                <Quote className="w-6 h-6 text-accent mb-4" fill="currentColor" />
+                <p className="text-sm text-graphite leading-relaxed mb-6">{t.quote}</p>
+                <div className="flex items-center gap-3">
+                  <div className={`w-9 h-9 rounded-full ${t.color} text-white flex items-center justify-center text-xs font-semibold shrink-0`}>
+                    {t.name.split(' ').map((w) => w[0]).join('')}
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-graphite">{t.name}</p>
+                    <p className="text-xs text-muted">{t.context}</p>
+                  </div>
+                </div>
+              </div>
+            </Reveal>
           ))}
         </div>
       </section>
 
       {/* FAQ */}
-      <section id="faq" className="max-w-3xl mx-auto px-6 py-16 border-b border-line">
-        <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold mb-10 text-graphite">Frequently asked questions</h2>
-        <div className="space-y-6">
-          {faqs.map((f) => (
-            <div key={f.q}>
-              <h3 className="font-semibold text-graphite mb-1.5">{f.q}</h3>
-              <p className="text-sm text-muted leading-relaxed">{f.a}</p>
-            </div>
-          ))}
+      <section id="faq" className="bg-cloud border-b border-line">
+        <div className="max-w-3xl mx-auto px-6 py-20 text-center">
+          <Reveal>
+            <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-accent font-semibold mb-3">FAQ</p>
+            <h2 className="font-[family-name:var(--font-display)] text-3xl sm:text-4xl font-semibold mb-14 text-graphite tracking-tight">
+              Questions, answered.
+            </h2>
+          </Reveal>
+          <Reveal delay={0.1}>
+            <FaqAccordion items={faqs} />
+          </Reveal>
         </div>
       </section>
 
       {/* Cross-link to TestGenius */}
       <section className="bg-graphite py-14 px-6">
-        <div className="max-w-4xl mx-auto text-center">
+        <Reveal className="max-w-4xl mx-auto text-center">
           <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-accent font-semibold mb-3">FROM THE SAME TEAM</p>
           <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold text-white mb-3">
             Interview practice at TestGenius
@@ -258,16 +234,60 @@ export default function HomePage() {
           >
             Visit TestGenius <ArrowRight className="w-4 h-4" />
           </a>
-        </div>
+        </Reveal>
       </section>
 
-      <footer className="py-8 px-6 border-t border-line">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-3">
-          <p className="text-sm text-muted">© {new Date().getFullYear()} ResumeGenius</p>
-          <div className="flex items-center gap-4 text-sm text-muted">
-            <Link href="/terms" className="hover:text-graphite transition">Terms</Link>
-            <Link href="/privacy" className="hover:text-graphite transition">Privacy</Link>
+      {/* Footer — every link here resolves to a real page or in-page
+          section. Deliberately doesn't include the placeholder links the
+          reference design had (Cover Letter Builder, Career Blog, Careers,
+          Press Kit, etc.) since none of those exist on this site yet —
+          shipping dead links would be worse than a sparser footer. Add
+          columns back here as real pages get built. */}
+      <footer className="bg-[#0B0D13] border-t border-white/10 pt-16 pb-8 px-6">
+        <div className="max-w-6xl mx-auto grid sm:grid-cols-2 md:grid-cols-4 gap-10 mb-12">
+          <div className="md:col-span-1">
+            <p className="font-[family-name:var(--font-display)] font-semibold text-lg tracking-tight text-white mb-3">
+              Resume<span className="text-accent">Genius</span>
+            </p>
+            <p className="text-sm text-white/50 leading-relaxed max-w-[220px]">
+              The AI-powered resume builder that gets you past ATS and into interviews.
+            </p>
           </div>
+
+          <div>
+            <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-white/40 font-semibold mb-4">PRODUCT</p>
+            <ul className="space-y-2.5 text-sm">
+              <li><a href="#templates" className="text-white/60 hover:text-white transition">Templates</a></li>
+              <li><a href="#pricing" className="text-white/60 hover:text-white transition">Pricing</a></li>
+              <li><a href="#features" className="text-white/60 hover:text-white transition">Spark AI</a></li>
+              <li><Link href="/ats-score" className="text-white/60 hover:text-white transition">ATS Checker</Link></li>
+            </ul>
+          </div>
+
+          <div>
+            <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-white/40 font-semibold mb-4">COMPANY</p>
+            <ul className="space-y-2.5 text-sm">
+              <li><a href="#faq" className="text-white/60 hover:text-white transition">FAQ</a></li>
+              <li>
+                <a href="https://testgenius.pk" target="_blank" rel="noopener noreferrer" className="text-white/60 hover:text-white transition">
+                  TestGenius ↗
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-white/40 font-semibold mb-4">LEGAL</p>
+            <ul className="space-y-2.5 text-sm">
+              <li><Link href="/privacy" className="text-white/60 hover:text-white transition">Privacy Policy</Link></li>
+              <li><Link href="/terms" className="text-white/60 hover:text-white transition">Terms of Service</Link></li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="max-w-6xl mx-auto pt-6 border-t border-white/10 flex flex-col sm:flex-row justify-between items-center gap-3">
+          <p className="text-xs text-white/40">© {new Date().getFullYear()} ResumeGenius. All rights reserved.</p>
+          <p className="text-xs text-white/40">Made with care for job seekers everywhere.</p>
         </div>
       </footer>
     </>

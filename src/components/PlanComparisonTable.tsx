@@ -3,87 +3,117 @@ import { PLAN_FEATURES } from '@/lib/planFeatures';
 import { STANDARD_PRICE_LABEL, PREMIUM_PRICE_LABEL, BILLING_PERIOD } from '@/lib/pricing';
 import PlanCtaButton from '@/components/PlanCtaButton';
 
-function Mark({ included }: { included: boolean }) {
-  return included ? (
-    <Check className="w-4 h-4 text-accent mx-auto" />
-  ) : (
-    <X className="w-4 h-4 text-muted/40 mx-auto" />
-  );
+interface CardDef {
+  key: 'free' | 'standard' | 'premium';
+  name: string;
+  price: string;
+  period?: string;
+  description: string;
+  highlighted?: boolean;
+  ctaLabel: string;
+  ctaClassName: string;
 }
 
-// Full feature-by-feature comparison, shared between the marketing pricing
-// section and the account page's plan picker — see src/lib/planFeatures.ts
-// for why this data is centralized. Pass `showCtas={false}` for contexts
-// (like the account page, which already has its own upgrade buttons above)
-// that just want the table itself.
+// Real prices only — PKR 799 / PKR 1,499 are what checkout actually
+// charges (see src/lib/pricing.ts). No monthly/annual toggle here: there's
+// no annual pricing or discount wired up anywhere in the billing logic, so
+// a toggle that doesn't change what a customer's actually charged would
+// just be a lie dressed up as a UI feature.
+const CARDS: CardDef[] = [
+  {
+    key: 'free',
+    name: 'Free',
+    price: '$0',
+    description: 'Everything you need to get started. No credit card.',
+    ctaLabel: 'Get Started',
+    ctaClassName: 'border border-line text-graphite hover:bg-cloud',
+  },
+  {
+    key: 'standard',
+    name: 'Standard',
+    price: STANDARD_PRICE_LABEL,
+    period: BILLING_PERIOD,
+    description: 'Everything you need to land your next role fast.',
+    highlighted: true,
+    ctaLabel: 'Get Standard',
+    ctaClassName: 'bg-accent text-white hover:bg-accent/90',
+  },
+  {
+    key: 'premium',
+    name: 'Premium',
+    price: PREMIUM_PRICE_LABEL,
+    period: BILLING_PERIOD,
+    description: 'The full toolkit for a serious job search.',
+    ctaLabel: 'Get Premium',
+    ctaClassName: 'bg-graphite text-white hover:bg-accent',
+  },
+];
+
+// Card-based plan comparison — shared between the marketing pricing
+// section and the account page's plan picker (see src/lib/planFeatures.ts
+// for why the underlying feature data is centralized in one place rather
+// than hand-duplicated per surface). Pass `showCtas={false}` for contexts
+// (like the account page, which already has its own tier-aware upgrade
+// buttons) that just want the feature lists themselves.
 export default function PlanComparisonTable({ showCtas = true }: { showCtas?: boolean }) {
   return (
-    <div className="overflow-x-auto rounded-2xl border border-line bg-white">
-      <table className="w-full min-w-[640px] border-collapse text-sm">
-        <thead>
-          <tr className="border-b border-line">
-            <th className="text-left font-medium text-muted p-5 w-[38%]">Feature</th>
-            <th className="p-5 text-center align-top">
-              <p className="font-semibold text-graphite mb-1">Free</p>
-              <p className="font-[family-name:var(--font-display)] text-lg font-semibold text-graphite">$0</p>
-            </th>
-            <th className="p-5 text-center align-top bg-accent/5">
-              <p className="font-semibold text-graphite mb-1">Standard</p>
-              <p className="font-[family-name:var(--font-display)] text-lg font-semibold text-graphite">
-                {STANDARD_PRICE_LABEL}
-              </p>
-              <p className="text-[11px] text-muted">/ {BILLING_PERIOD}</p>
-            </th>
-            <th className="p-5 text-center align-top">
-              <p className="font-semibold text-graphite mb-1 flex items-center justify-center gap-1">
-                <Sparkles className="w-3.5 h-3.5 text-accent" /> Premium
-              </p>
-              <p className="font-[family-name:var(--font-display)] text-lg font-semibold text-graphite">
-                {PREMIUM_PRICE_LABEL}
-              </p>
-              <p className="text-[11px] text-muted">/ {BILLING_PERIOD}</p>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {PLAN_FEATURES.map((row, i) => (
-            <tr key={row.label} className={i % 2 === 1 ? 'bg-cloud/50' : ''}>
-              <td className="p-4 pl-5 text-graphite/90">{row.label}</td>
-              <td className="p-4 text-center"><Mark included={row.free} /></td>
-              <td className="p-4 text-center bg-accent/5"><Mark included={row.standard} /></td>
-              <td className="p-4 text-center"><Mark included={row.premium} /></td>
-            </tr>
-          ))}
-        </tbody>
-        {showCtas && (
-          <tfoot>
-            <tr className="border-t border-line">
-              <td className="p-5" />
-              <td className="p-5">
-                <PlanCtaButton
-                  plan="free"
-                  label="Get Started"
-                  className="w-full py-2.5 rounded-lg text-sm font-medium border border-line text-graphite hover:bg-cloud transition"
-                />
-              </td>
-              <td className="p-5 bg-accent/5">
-                <PlanCtaButton
-                  plan="standard"
-                  label="Upgrade"
-                  className="w-full py-2.5 rounded-lg text-sm font-medium bg-accent text-white hover:bg-accent/90 transition"
-                />
-              </td>
-              <td className="p-5">
-                <PlanCtaButton
-                  plan="premium"
-                  label="Upgrade"
-                  className="w-full py-2.5 rounded-lg text-sm font-medium bg-graphite text-white hover:bg-accent transition"
-                />
-              </td>
-            </tr>
-          </tfoot>
-        )}
-      </table>
+    <div className="grid sm:grid-cols-3 gap-6 items-start">
+      {CARDS.map((card) => (
+        <div
+          key={card.key}
+          className={`relative rounded-2xl border bg-white p-8 transition ${
+            card.highlighted
+              ? 'border-accent shadow-2xl shadow-accent/15 sm:-translate-y-3'
+              : 'border-line hover:border-graphite/20 hover:shadow-lg hover:shadow-graphite/5'
+          }`}
+        >
+          {card.highlighted && (
+            <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full bg-accent text-white text-[11px] font-semibold tracking-wide shadow-md shadow-accent/30">
+              MOST POPULAR
+            </span>
+          )}
+
+          <p className="font-semibold text-graphite mb-2 flex items-center gap-1.5">
+            {card.key === 'premium' && <Sparkles className="w-3.5 h-3.5 text-accent" />}
+            {card.name}
+          </p>
+          <p className="font-[family-name:var(--font-display)] text-4xl font-semibold text-graphite mb-1 tracking-tight">
+            {card.price}
+            {card.period && <span className="text-sm font-normal text-muted"> /{card.period.replace('per ', '')}</span>}
+          </p>
+          <p className="text-sm text-muted mb-7">{card.description}</p>
+
+          <ul className="space-y-3 mb-8">
+            {PLAN_FEATURES.map((row) => {
+              const included = row[card.key];
+              return (
+                <li key={row.label} className={`flex items-start gap-2.5 text-sm ${included ? 'text-graphite' : 'text-muted/50'}`}>
+                  <span
+                    className={`shrink-0 w-[18px] h-[18px] rounded-full flex items-center justify-center mt-0.5 ${
+                      included ? 'bg-accent/15' : 'bg-cloud'
+                    }`}
+                  >
+                    {included ? (
+                      <Check className="w-3 h-3 text-accent" strokeWidth={3} />
+                    ) : (
+                      <X className="w-3 h-3 text-muted/40" strokeWidth={3} />
+                    )}
+                  </span>
+                  {row.label}
+                </li>
+              );
+            })}
+          </ul>
+
+          {showCtas && (
+            <PlanCtaButton
+              plan={card.key}
+              label={card.ctaLabel}
+              className={`w-full py-3 rounded-xl text-sm font-medium transition ${card.ctaClassName}`}
+            />
+          )}
+        </div>
+      ))}
     </div>
   );
 }
