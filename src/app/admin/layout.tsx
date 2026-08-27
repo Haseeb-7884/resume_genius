@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, Users, ShieldCheck, LayoutTemplate, Sparkles, Wallet } from 'lucide-react';
+import { Loader2, Users, ShieldCheck, LayoutTemplate, Sparkles, Wallet, Home } from 'lucide-react';
 import SidebarLayout from '@/components/SidebarLayout';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -36,6 +36,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <SidebarLayout
       navItems={[
         { label: 'Total Users', href: '/admin', icon: Users },
+        { label: 'Homepage', href: '/admin/homepage', icon: Home },
         { label: 'Access Level', href: '/admin/access', icon: ShieldCheck },
         { label: 'Payments', href: '/admin/payments', icon: Wallet },
         { label: 'Templates', href: '/admin/templates', icon: LayoutTemplate },

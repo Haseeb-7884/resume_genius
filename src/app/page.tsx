@@ -7,6 +7,16 @@ import HeroSection from '@/components/HeroSection';
 import Reveal from '@/components/Reveal';
 import FaqAccordion from '@/components/FaqAccordion';
 import SparkSection from '@/components/SparkSection';
+import HowItWorksSection from '@/components/HowItWorksSection';
+import NavbarV2 from '@/components/NavbarV2';
+import HeroSectionV2 from '@/components/HeroSectionV2';
+import { getHeroVariant } from '@/lib/siteSettingsService';
+
+// Reads the admin's homepage hero/navbar toggle on every request — a
+// static/build-time page could show a stale variant after the admin
+// switches it until the next deploy, which would make "updated on the
+// homepage immediately" (see the admin Homepage page) false.
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'ResumeGenius — Beat the Bots, Get the Interview',
@@ -14,12 +24,6 @@ export const metadata: Metadata = {
   alternates: { canonical: '/' },
   openGraph: { title: 'ResumeGenius — Beat the Bots, Get the Interview', url: '/', type: 'website' },
 };
-
-const steps = [
-  { n: '01', title: 'Fill your info', text: 'Guided sections for your experience, education, and skills — or reuse a saved profile. Takes just a few minutes.' },
-  { n: '02', title: 'Pick a template', text: 'Choose from 3 professional, ATS-safe templates — Minimal, Executive, and Modern.' },
-  { n: '03', title: 'Export & apply', text: 'Download as Word (every plan) or PDF (Premium) — built to survive the filter and reach an actual recruiter.' },
-];
 
 // Real features only — the account-page/pricing-table feature list is the
 // source of truth for what's actually gated to which plan (see
@@ -52,7 +56,7 @@ const faqs = [
   { q: 'What\'s the difference between free and premium?', a: 'Free includes the Minimal template and Word export. Premium unlocks all templates, including two-column designs, plus PDF export.' },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
@@ -60,54 +64,94 @@ export default function HomePage() {
     url: 'https://resumegenius.example.com',
   };
 
+  // Admin-toggleable (src/app/admin/homepage) — defaults to "new".
+  // Neither variant is ever deleted; this only decides which one renders.
+  const heroVariant = await getHeroVariant();
+
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
-      {/* Sticky header */}
-      <header className="sticky top-0 z-50 border-b border-line bg-white/80 backdrop-blur-md">
-        <nav className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="font-[family-name:var(--font-display)] font-semibold text-lg tracking-tight text-graphite">
-            Resume<span className="text-accent">Genius</span>
-          </Link>
-          <div className="hidden md:flex items-center gap-1">
-            <a href="#templates" className="px-3.5 py-2 text-sm text-graphite/70 hover:text-graphite transition">Templates</a>
-            <a href="#pricing" className="px-3.5 py-2 text-sm text-graphite/70 hover:text-graphite transition">Pricing</a>
-            <Link href="/ats-score" className="px-3.5 py-2 text-sm text-graphite/70 hover:text-graphite transition">ATS Checker</Link>
-          </div>
-          <div className="flex items-center gap-2">
-            <Link href="/login" className="px-4 py-2 text-sm text-graphite/70 hover:text-graphite transition">Login</Link>
-            <Link href="/register" className="px-5 py-2.5 text-sm rounded-full bg-accent text-white font-medium hover:bg-accent/90 transition shadow-sm shadow-accent/20">
-              Get Started
+      {heroVariant === 'old' ? (
+        <>
+          {/* Sticky header — original */}
+          <header className="sticky top-0 z-50 border-b border-line bg-white/80 backdrop-blur-md">
+            <nav className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+              <Link href="/" className="font-[family-name:var(--font-display)] font-semibold text-lg tracking-tight text-graphite">
+                Resume<span className="text-accent">Genius</span>
+              </Link>
+              <div className="hidden md:flex items-center gap-1">
+                <a href="#templates" className="px-3.5 py-2 text-sm text-graphite/70 hover:text-graphite transition">Templates</a>
+                <a href="#pricing" className="px-3.5 py-2 text-sm text-graphite/70 hover:text-graphite transition">Pricing</a>
+                <Link href="/ats-score" className="px-3.5 py-2 text-sm text-graphite/70 hover:text-graphite transition">ATS Checker</Link>
+              </div>
+              <div className="flex items-center gap-2">
+                <Link href="/login" className="px-4 py-2 text-sm text-graphite/70 hover:text-graphite transition">Login</Link>
+                <Link href="/register" className="px-5 py-2.5 text-sm rounded-full bg-accent text-white font-medium hover:bg-accent/90 transition shadow-sm shadow-accent/20">
+                  Get Started
+                </Link>
+              </div>
+            </nav>
+          </header>
+
+          <HeroSection />
+        </>
+      ) : (
+        <>
+          <NavbarV2 />
+          <HeroSectionV2 />
+        </>
+      )}
+
+      {/* Templates preview — mirrors the real templates. Wider max-w than
+          the rest of the page on purpose — the coverflow needs the extra
+          room on large screens so neighbor cards don't crowd each other.
+          Placed right after the hero so the product is visible immediately. */}
+      <section id="templates" className="relative max-w-[1600px] mx-auto px-6 pt-20 pb-16 border-b border-line overflow-x-hidden">
+        {/* Decorative header background — subtle grid + soft color glows
+            using the site's own tokens (teal accent + indigo, the same
+            secondary color already used for "Modern" in the templates
+            below), not a copy of any reference site's palette. */}
+        <div className="absolute inset-0 -z-10 overflow-hidden pointer-events-none" aria-hidden>
+          <div
+            className="absolute inset-0 opacity-40"
+            style={{
+              backgroundImage: 'linear-gradient(to right, var(--color-line) 1px, transparent 1px), linear-gradient(to bottom, var(--color-line) 1px, transparent 1px)',
+              backgroundSize: '32px 32px',
+              maskImage: 'radial-gradient(ellipse 60% 70% at 50% 0%, black 40%, transparent 100%)',
+              WebkitMaskImage: 'radial-gradient(ellipse 60% 70% at 50% 0%, black 40%, transparent 100%)',
+            }}
+          />
+          <div className="absolute -top-10 left-[15%] w-96 h-96 bg-accent/20 blur-3xl rounded-full" />
+          <div className="absolute -top-10 right-[15%] w-96 h-96 bg-[#4338CA]/15 blur-3xl rounded-full" />
+        </div>
+
+        <Reveal>
+          <div className="text-center max-w-2xl mx-auto mb-14">
+            <div className="flex items-center justify-center gap-2 mb-4">
+              <LayoutTemplate className="w-4 h-4 text-accent" />
+              <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-accent font-semibold">TEMPLATES</p>
+            </div>
+            <h2 className="font-[family-name:var(--font-display)] text-4xl sm:text-5xl font-semibold mb-5 text-graphite tracking-tight">
+              Professionally designed resume templates
+            </h2>
+            <p className="text-muted text-lg leading-relaxed mb-8 max-w-xl mx-auto">
+              Every template is built to pass ATS parsing, free to preview, and easy to switch — pick the one that fits the role.
+            </p>
+            <Link
+              href="/register"
+              className="inline-flex items-center px-6 py-3.5 border border-line rounded-xl font-medium text-graphite hover:border-graphite/30 hover:bg-cloud transition bg-white shadow-sm"
+            >
+              Use a template — free
             </Link>
           </div>
-        </nav>
-      </header>
-
-      <HeroSection />
-
-      {/* How it works */}
-      <section id="how-it-works" className="max-w-6xl mx-auto px-6 py-20 border-b border-line text-center">
-        <Reveal>
-          <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-accent font-semibold mb-3">HOW IT WORKS</p>
-          <h2 className="font-[family-name:var(--font-display)] text-3xl sm:text-4xl font-semibold mb-16 text-graphite tracking-tight">
-            Three steps to your next interview
-          </h2>
         </Reveal>
-        <div className="grid md:grid-cols-3 gap-10">
-          {steps.map((s, i) => (
-            <Reveal key={s.n} delay={i * 0.1}>
-              <div className="flex flex-col items-center">
-                <div className="w-14 h-14 rounded-full border-2 border-accent/30 bg-accent/5 flex items-center justify-center mb-5">
-                  <span className="font-[family-name:var(--font-display)] font-bold text-accent">{s.n}</span>
-                </div>
-                <h3 className="font-semibold mb-2 text-graphite">{s.title}</h3>
-                <p className="text-sm text-muted leading-relaxed max-w-[260px]">{s.text}</p>
-              </div>
-            </Reveal>
-          ))}
-        </div>
+        <Reveal delay={0.1}>
+          <TemplateGallery />
+        </Reveal>
       </section>
+
+      <HowItWorksSection />
 
       {/* What's inside */}
       <section id="features" className="max-w-6xl mx-auto px-6 py-20 border-b border-line text-center">
@@ -133,22 +177,6 @@ export default function HomePage() {
             </Reveal>
           ))}
         </div>
-      </section>
-
-      {/* Templates preview — mirrors the real templates */}
-      <section id="templates" className="max-w-6xl mx-auto px-6 py-16 border-b border-line">
-        <Reveal>
-          <div className="flex items-center gap-2 mb-2">
-            <LayoutTemplate className="w-4 h-4 text-accent" />
-            <p className="font-[family-name:var(--font-data)] text-xs tracking-[0.2em] text-accent font-semibold">TEMPLATES</p>
-          </div>
-          <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold mb-10 text-graphite">
-            Pick a look that fits the role
-          </h2>
-        </Reveal>
-        <Reveal delay={0.1}>
-          <TemplateGallery />
-        </Reveal>
       </section>
 
       <SparkSection />
